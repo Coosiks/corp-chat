@@ -1,0 +1,111 @@
+﻿@page
+@model ChatServer.Pages.Admin.UsersModel
+@using Microsoft.AspNetCore.Identity
+@using ChatServer.Models
+@inject UserManager<ApplicationUser> UserManager
+    @{
+    ViewData["Title"] = "Управление пользователями";
+    }
+
+    <div class="container mt-4">
+        <h2 class="mb-4">👥 Управление пользователями</h2>
+
+        @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">⚠️ @TempData["Error"] <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+    }
+
+        <div class="card mb-4">
+            <div class="card-header" style="background: linear-gradient(135deg, #0d6efd, #0b5ed7); color: #fff;">
+                📋 Список сотрудников
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 user-table">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">ФИО / Логин</th>
+                                <th>Email</th>
+                                <th>Телефон</th>
+                                <th>Роль</th>
+                                <th style="width: 340px;">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in Model.Users)
+                        {
+                            var roles = await UserManager.GetRolesAsync(user);
+                            <tr>
+                                <td class="ps-3">
+                                    <strong>@(user.FullName ?? user.UserName)</strong>
+                                </td>
+                                <td>@user.Email</td>
+                                <td>@(user.PhoneNumber ?? "—")</td>
+                                <td>
+                                    <span class="badge bg-info text-dark">@(string.Join(", ", roles) ?? "Нет")</span>
+                                </td>
+                                <td>
+                                    <div class="d-flex gap-2 flex-wrap align-items-center">
+                                        <!-- Смена роли -->
+                                        <form method="post" asp-page-handler="AssignRole" class="d-flex gap-1 align-items-center">
+                                            <input type="hidden" name="UserId" value="@user.Id" />
+                                            <select name="SelectedRole" class="form-select form-select-sm" style="width: auto;">
+                                                @foreach (var role in Model.Roles)
+                                                {
+                                                <option value="@role.Name" selected="@(roles.Contains(role.Name!))">@role.Name</option>
+                                                }
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Сменить роль">🔄</button>
+                                        </form>
+
+                                        <!-- Редактирование профиля -->
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#edit-@user.Id" title="Изменить данные">️✏️</button>
+
+                                        <!-- Удаление -->
+                                        @if (User.Identity?.Name != user.UserName)
+                                        {
+                                        <form method="post" asp-page-handler="Delete" class="d-inline">
+                                            <input type="hidden" name="UserId" value="@user.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    onclick="return confirm('Вы уверены, что хотите уволить и удалить сотрудника @(user.FullName ?? user.UserName)? История сообщений сохранится.');"
+                                                    title="Удалить профиль">
+                                                🗑️
+                                            </button>
+                                        </form>
+                                        }
+                                        else
+                                        {
+                                        <small class="text-muted fst-italic">(Это вы)</small>
+                                        }
+                                    </div>
+
+                                    <!-- Скрытая форма редактирования -->
+                                    <div class="collapse mt-2" id="edit-@user.Id">
+                                        <div class="card card-body p-2 border-0 rounded">
+                                            <form method="post" asp-page-handler="UpdateProfile">
+                                                <input type="hidden" name="UserId" value="@user.Id" />
+                                                <div class="row g-2 align-items-end">
+                                                    <div class="col">
+                                                        <label class="form-label mb-0 small">ФИО</label>
+                                                        <input name="NewFullName" class="form-control form-control-sm" value="@user.FullName" />
+                                                    </div>
+                                                    <div class="col">
+                                                        <label class="form-label mb-0 small">Телефон</label>
+                                                        <input name="NewPhone" class="form-control form-control-sm" value="@user.PhoneNumber" />
+                                                    </div>
+                                                    <div class="col-auto">
+                                                        <button type="submit" class="btn btn-sm btn-success" title="Сохранить изменения">💾</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>

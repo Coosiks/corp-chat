@@ -1,0 +1,98 @@
+# Папки сборки
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+bld/
+
+# Результаты сборки
+*.exe
+*.dll
+*.pdb
+*.user
+*.dbmdl
+*.publishsettings
+*.suo
+*.userosscache
+*.sln.docstates
+
+# NuGet
+packages/
+*.nupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Visual Studio
+.vs/
+*.csproj.user
+*.sln.docstates
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.vcxproj.user
+*.VC.db
+
+# Rider / VS Code
+.idea/
+*.swp
+*.swo
+*~
+
+# База данных SQLite 
+*.db
+*.db-shm
+*.db-wal
+data/
+ChatServer/data/
+
+# Загруженные пользователями файлы
+wwwroot/uploads/
+ChatServer/wwwroot/uploads/
+
+# Логи Serilog
+logs/
+ChatServer/logs/
+*.log
+
+# OS файлы
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+
+# Docker volumes
+docker-compose.override.yml
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/

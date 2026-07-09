@@ -1,0 +1,389 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using ChatServer.Models
+@inject UserManager<ApplicationUser> UserManager
+    @{
+    // Получаем текущего пользователя и его ФИО
+    var appUser = await UserManager.GetUserAsync(User);
+    var isAdmin = appUser != null && await UserManager.IsInRoleAsync(appUser, "Admin");
+    // Отображаемое имя: ФИО если есть, иначе email
+    var displayName = appUser?.FullName ?? appUser?.Email ?? "Пользователь";
+    }
+    <!DOCTYPE html>
+    <html lang="ru">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>@ViewData["Title"] - Корпоративный чат</title>
+        <script type="importmap"></script>
+        <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+        <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+        <link rel="stylesheet" href="~/ChatServer.styles.css" asp-append-version="true" />
+
+
+        <style>
+                 :root {
+                     --bg-primary: #ffffff;
+                     --bg-secondary: #f8f9fa;
+                     --text-primary: #212529;
+                     --text-secondary: #6c757d;
+                     --border-color: #dee2e6;
+                     --card-bg: #ffffff;
+                     --input-bg: #ffffff;
+                     --message-bg: #f1f3f5;
+                     --message-own-bg: #0d6efd;
+                     --message-own-text: #ffffff;
+                     --navbar-bg: #ffffff;
+                     --navbar-text: #212529;
+                 }
+
+                 [data-theme="dark"] {
+                     --bg-primary: #121212; /* Глубокий, приятный для глаз темный фон */
+                     --bg-secondary: #1e1e1e;
+                     --text-primary: #e0e0e0;
+                     --text-secondary: #a0a0a0;
+                     --border-color: #333333;
+                     --card-bg: #1e1e1e;
+                     --input-bg: #2c2c2c;
+                     --message-bg: #2c2c2c;
+                     --message-own-bg: #3b82f6;
+                     --message-own-text: #ffffff;
+                     --navbar-bg: #1e1e1e;
+                     --navbar-text: #e0e0e0;
+                 }
+
+                 body {
+                     background-color: var(--bg-primary) !important;
+                     color: var(--text-primary) !important;
+                     transition: background-color 0.3s, color 0.3s;
+                 }
+
+                 /* 🛡️ Исправление контраста для стандартных классов Bootstrap в темной теме */
+                 [data-theme="dark"] .bg-white,
+                 [data-theme="dark"] .bg-light {
+                     background-color: var(--card-bg) !important;
+                 }
+
+                 [data-theme="dark"] .text-dark {
+                     color: var(--text-primary) !important;
+                 }
+
+                 [data-theme="dark"] .navbar {
+                     background-color: var(--navbar-bg) !important;
+                     border-bottom: 1px solid var(--border-color) !important;
+                 }
+
+                 [data-theme="dark"] .navbar-brand,
+                 [data-theme="dark"] .nav-link {
+                     color: var(--navbar-text) !important;
+                 }
+
+                 [data-theme="dark"] .navbar-toggler-icon {
+                     filter: invert(1); /* Делает иконку "гамбургер" белой в темной теме */
+                 }
+
+                 .card, .list-group-item, .modal-content {
+                     background-color: var(--card-bg) !important;
+                     border-color: var(--border-color) !important;
+                     color: var(--text-primary) !important;
+                 }
+
+                 .form-control, .form-select {
+                     background-color: var(--input-bg) !important;
+                     border-color: var(--border-color) !important;
+                     color: var(--text-primary) !important;
+                 }
+
+                 [data-theme="dark"] .form-control::placeholder,
+                 [data-theme="dark"] .form-select::placeholder {
+                     color: var(--text-secondary) !important;
+                 }
+
+                 .border, .border-top, .border-bottom, .border-start, .border-end {
+                     border-color: var(--border-color) !important;
+                 }
+
+                 .text-muted {
+                     color: var(--text-secondary) !important;
+                 }
+
+                 .message-item {
+                     background-color: var(--message-bg);
+                     border-radius: 8px;
+                     padding: 8px 12px;
+                     margin: 4px 0;
+                     color: var(--text-primary) !important;
+                 }
+
+                 /* Стили для таблицы пользователей */
+                 .user-table {
+                     color: var(--text-primary) !important;
+                 }
+
+                     .user-table thead th {
+                         background-color: var(--bg-secondary) !important;
+                         color: var(--text-primary) !important;
+                         border-color: var(--border-color) !important;
+                         font-weight: 600;
+                     }
+
+                     .user-table tbody tr {
+                         background-color: var(--card-bg) !important;
+                         color: var(--text-primary) !important;
+                         transition: background-color 0.2s;
+                     }
+
+                         .user-table tbody tr:hover {
+                             background-color: var(--bg-secondary) !important;
+                         }
+
+                     .user-table td, .user-table th {
+                         border-color: var(--border-color) !important;
+                         color: var(--text-primary) !important;
+                         vertical-align: middle;
+                     }
+
+                 /* Кнопка переключения темы */
+                 #themeToggle {
+                     cursor: pointer;
+                     font-size: 1.2rem;
+                     transition: transform .2s;
+                     color: var(--text-primary) !important;
+                 }
+
+                     #themeToggle:hover {
+                         transform: rotate(15deg);
+                     }
+            h2:first-of-type {
+                display: none;
+            }
+            h1:first-of-type {
+                display: none;
+            }
+            hr:first-of-type {
+                display: none;
+            }
+
+            /* === Стили для таблиц админки === */
+            /* === Стили для таблиц админки (с усиленной специфичностью) === */
+            .user-table, .audit-table,
+            .user-table.table, .audit-table.table {
+                color: #212529 !important;
+                background-color: transparent !important;
+            }
+
+                .user-table thead th, .audit-table thead th,
+                .user-table.table thead th, .audit-table.table thead th {
+                    background-color: #f8f9fa !important;
+                    color: #212529 !important;
+                    border-color: #dee2e6 !important;
+                    font-weight: 600;
+                }
+
+                .user-table tbody, .audit-table tbody,
+                .user-table.table tbody, .audit-table.table tbody {
+                    background-color: #ffffff !important;
+                }
+
+                    .user-table tbody tr, .audit-table tbody tr,
+                    .user-table.table tbody tr, .audit-table.table tbody tr {
+                        background-color: #ffffff !important;
+                        color: #212529 !important;
+                    }
+
+                        .user-table tbody tr:hover, .audit-table tbody tr:hover,
+                        .user-table.table tbody tr:hover, .audit-table.table tbody tr:hover {
+                            background-color: #f8f9fa !important;
+                        }
+
+                .user-table td, .user-table th,
+                .audit-table td, .audit-table th,
+                .user-table.table td, .user-table.table th,
+                .audit-table.table td, .audit-table.table th {
+                    background-color: transparent !important;
+                    color: #212529 !important;
+                    border-color: #dee2e6 !important;
+                    vertical-align: middle;
+                }
+
+            /* === Темная тема для таблиц админки (с усиленной специфичностью) === */
+            [data-theme="dark"] .user-table,
+            [data-theme="dark"] .audit-table,
+            [data-theme="dark"] .user-table.table,
+            [data-theme="dark"] .audit-table.table {
+                color: #eaeaea !important;
+                background-color: transparent !important;
+            }
+
+                [data-theme="dark"] .user-table thead th,
+                [data-theme="dark"] .audit-table thead th,
+                [data-theme="dark"] .user-table.table thead th,
+                [data-theme="dark"] .audit-table.table thead th {
+                    background-color: #16213e !important;
+                    color: #eaeaea !important;
+                    border-color: #3a3a5a !important;
+                }
+
+                [data-theme="dark"] .user-table tbody,
+                [data-theme="dark"] .audit-table tbody,
+                [data-theme="dark"] .user-table.table tbody,
+                [data-theme="dark"] .audit-table.table tbody {
+                    background-color: #1f2937 !important;
+                }
+
+                    [data-theme="dark"] .user-table tbody tr,
+                    [data-theme="dark"] .audit-table tbody tr,
+                    [data-theme="dark"] .user-table.table tbody tr,
+                    [data-theme="dark"] .audit-table.table tbody tr {
+                        background-color: #1f2937 !important;
+                        color: #eaeaea !important;
+                    }
+
+                        [data-theme="dark"] .user-table tbody tr:hover,
+                        [data-theme="dark"] .audit-table tbody tr:hover,
+                        [data-theme="dark"] .user-table.table tbody tr:hover,
+                        [data-theme="dark"] .audit-table.table tbody tr:hover {
+                            background-color: #16213e !important;
+                        }
+
+                [data-theme="dark"] .user-table td,
+                [data-theme="dark"] .user-table th,
+                [data-theme="dark"] .audit-table td,
+                [data-theme="dark"] .audit-table th,
+                [data-theme="dark"] .user-table.table td,
+                [data-theme="dark"] .user-table.table th,
+                [data-theme="dark"] .audit-table.table td,
+                [data-theme="dark"] .audit-table.table th {
+                    background-color: transparent !important;
+                    color: #eaeaea !important;
+                    border-color: #3a3a5a !important;
+                }
+
+            /* Карточки в темной теме */
+            [data-theme="dark"] .card {
+                background-color: #1f2937 !important;
+                border-color: #3a3a5a !important;
+                color: #eaeaea !important;
+            }
+
+            [data-theme="dark"] .card-header {
+                background-color: #16213e !important;
+                border-color: #3a3a5a !important;
+                color: #eaeaea !important;
+            }
+
+            [data-theme="dark"] .card-body {
+                background-color: #1f2937 !important;
+                color: #eaeaea !important;
+            }
+
+            [data-theme="dark"] .collapse .card-body {
+                background-color: #16213e !important;
+            }
+
+            /* Формы в темной теме */
+            [data-theme="dark"] .form-control,
+            [data-theme="dark"] .form-select {
+                background-color: #2d3748 !important;
+                border-color: #3a3a5a !important;
+                color: #eaeaea !important;
+            }
+
+                [data-theme="dark"] .form-control::placeholder,
+                [data-theme="dark"] .form-select::placeholder {
+                    color: #a0a0a0 !important;
+                }
+
+            /* Кнопки-бейджи в темной теме */
+            [data-theme="dark"] .bg-info.text-dark {
+                background-color: #3b82f6 !important;
+                color: #ffffff !important;
+            }
+
+            [data-theme="dark"] .text-dark {
+                color: #eaeaea !important;
+            }
+
+            [data-theme="dark"] .text-muted {
+                color: #a0a0a0 !important;
+            }
+        </style>
+
+        <script>
+            (function () {
+                const saved = localStorage.getItem('codechat-theme');
+                if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            })();
+        </script>
+    </head>
+    <body>
+        <header>
+            <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+                <div class="container">
+                    <a class="navbar-brand" asp-area="" asp-page="/Index">Корпоративный чат</a>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Переключить навигацию">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                        <ul class="navbar-nav flex-grow-1">
+                            @if (isAdmin) {
+                            <li class="nav-item">
+                                <a class="nav-link text-warning" asp-area="" asp-page="/Admin/Users">Сотрудники</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-warning" asp-area="" asp-page="/Admin/AuditLogs">Журнал аудита</a>
+                            </li>
+                        }
+                            <li class="nav-item">
+                                <button id="themeToggle" class="nav-link btn btn-link" title="Переключить тему">🌓</button>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Index">Главная</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Privacy">Конфиденциальность</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Rooms/Index">Комнаты</a>
+                            </li>
+                        </ul>
+
+                        <!-- 👇 Блок авторизации с отображением ФИО -->
+                        <partial name="_LoginPartial" />
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <div class="container">
+            <main role="main" class="pb-3">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="border-top footer text-muted">
+            <div class="container">
+                &copy; 2026 - Корпоративный чат - <a asp-area="" asp-page="/Privacy">Конфиденциальность</a>
+            </div>
+        </footer>
+
+        <script src="~/lib/jquery/dist/jquery.min.js"></script>
+        <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="~/js/site.js" asp-append-version="true"></script>
+        <script>
+            document.getElementById('themeToggle')?.addEventListener('click', () => {
+                const html = document.documentElement;
+                const current = html.getAttribute('data-theme');
+                const next = current === 'dark' ? 'light' : 'dark';
+                html.setAttribute('data-theme', next);
+                localStorage.setItem('codechat-theme', next);
+                document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌓';
+            });
+            document.addEventListener('DOMContentLoaded', () => {
+                const saved = localStorage.getItem('codechat-theme');
+                const btn = document.getElementById('themeToggle');
+                if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌓';
+            });
+        </script>
+        @await RenderSectionAsync("Scripts", required: false)
+    </body>
+</html>

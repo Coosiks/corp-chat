@@ -1,0 +1,51 @@
+﻿@page
+@model ChatServer.Pages.Admin.AuditLogsModel
+@{
+    ViewData["Title"] = "Журнал аудита";
+}
+
+<div class="container mt-4">
+    <h2 class="mb-4">📜 Журнал действий</h2>
+
+    <div class="card mb-4">
+        <div class="card-header" style="background: linear-gradient(135deg, #0d6efd, #0b5ed7); color: #fff; font-weight: normal;">
+            📜 История действий администраторов
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 audit-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Время</th>
+                            <th>Пользователь</th>
+                            <th>Действие</th>
+                            <th>Детали</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Logs.Any())
+                        {
+                            foreach (var log in Model.Logs)
+                            {
+                        <tr>
+                            <td class="ps-3">@log.Timestamp.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>@log.UserId</td>
+                            <td><span class="badge bg-info text-dark">@log.Action</span></td>
+                            <td>@log.Details</td>
+                        </tr>
+                            }
+                        }
+                        else
+                        {
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-4">
+                                Пока нет записей в журнале
+                            </td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

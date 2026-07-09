@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  codechat:
+    build:
+      context: ./ChatServer
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - chat_data:/app/data
+      - chat_uploads:/app/wwwroot/uploads
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:80
+    restart: unless-stopped
+
+volumes:
+  chat_data:
+  chat_uploads:

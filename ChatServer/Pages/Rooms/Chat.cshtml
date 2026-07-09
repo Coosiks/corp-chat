@@ -1,0 +1,1279 @@
+﻿@page "{roomId:int}"
+@model ChatServer.Pages.Rooms.ChatModel
+@{
+    ViewData["Title"] = $"Чат: {Model.Room?.Name}";
+}
+
+<!-- ============================================ -->
+<!-- РАЗДЕЛ 1: HTML РАЗМЕТКА ИНТЕРФЕЙСА ЧАТА -->
+<!-- ============================================ -->
+
+<div class="container mt-4">
+
+    <!-- Шапка чата: название комнаты и кнопка возврата -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>💬 @Model.Room?.Name</h4>
+        <a asp-page="Index" class="btn btn-outline-secondary">← Назад к комнатам</a>
+    </div>
+
+    <!-- НОВОЕ: Панель поиска и фильтры -->
+    <div class="mb-3">
+        <!-- Поиск -->
+        <div class="input-group mb-2">
+            <span class="input-group-text">🔍</span>
+            <input type="text" id="searchInput" class="form-control" placeholder="Поиск по сообщениям..." />
+            <button type="button" id="btnClearSearch" class="btn btn-outline-secondary" style="display:none;">✕</button>
+        </div>
+
+        <!-- Фильтры -->
+        <div class="btn-group" role="group">
+            <button type="button" class="btn btn-outline-primary btn-sm active" data-filter="all">Все</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-filter="file">📎 Файлы</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-filter="voice">🎤 Голосовые</button>
+        </div>
+
+        <!-- НОВОЕ: Индикатор загрузки -->
+        <div id="loadingIndicator" class="text-center text-muted small mt-2" style="display:none;">
+            <span class="spinner-border spinner-border-sm" role="status"></span>
+            Загрузка сообщений...
+        </div>
+    </div>
+
+    <!-- Контейнер списка сообщений с прокруткой -->
+    <div id="messagesList" class="border rounded p-3 mb-1" style="height: 400px; overflow-y: auto; background: var(--bg-secondary, #f8f9fa);">
+        @{
+            var currentUserId = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        }
+        @foreach (var msg in Model.Messages)
+        {
+            <!-- Удаленные сообщения отображаются серым курсивом -->
+            if (msg.IsDeleted)
+            {
+        <div class="mb-2 message-item deleted text-muted fst-italic small">
+            <small>[@msg.Timestamp.ToString("dd.MM.yyyy HH:mm")]</small>
+            <div>[Сообщение удалено]</div>
+        </div>
+                continue;
+            }
+
+ <!-- Обычное сообщение с кнопками действий (редактировать/удалить) -->
+        <div class="mb-2 message-item position-relative"
+             data-message-id="@msg.Id"
+             data-is-file="@msg.IsFile.ToString().ToLower()"
+             data-is-voice="@msg.IsVoice.ToString().ToLower()"
+             data-sender-id="@msg.SenderId"
+             data-timestamp="@msg.Timestamp.ToString("o")">
+
+            @if (User?.Identity?.IsAuthenticated == true)
+                {
+                    <!-- Кнопки редактирования и удаления показываются только для своих сообщений -->
+                    if (msg.SenderId == currentUserId)
+                    {
+            <div class="message-actions position-absolute top-0 end-0 p-1"
+                 style="display:none; background: var(--bg-primary, #fff); border-radius: 4px; z-index: 10;">
+                <button class="btn btn-sm btn-link text-muted p-0 me-1 edit-btn"
+                        title="Редактировать" data-id="@msg.Id">
+                    ✏️
+                </button>
+                <button class="btn btn-sm btn-link text-danger p-0 delete-btn"
+                        title="Удалить" data-id="@msg.Id">
+                    🗑️
+                </button>
+            </div>
+                    }
+                }
+
+            <!-- Заголовок сообщения: время, автор, пометка об редактировании -->
+            <small class="text-muted d-block">
+                [@msg.Timestamp.ToString("dd.MM.yyyy HH:mm")]
+                <strong>@(msg.Sender?.FullName ?? msg.Sender?.UserName ?? "Unknown")</strong>
+                @if (msg.IsEdited) { <small class="fst-italic">(изм.)</small> }
+            </small>
+
+            <!-- Содержимое сообщения: текст, файл или голосовое -->
+            <div class="message-text mt-1">
+                @if (msg.IsFile && !string.IsNullOrEmpty(msg.FileUrl))
+                    {
+                        var ext = msg.FileName?.Split('.').LastOrDefault()?.ToLower();
+                        var isImage = new[] { "jpg", "jpeg", "png", "gif" }.Contains(ext);
+
+                        if (isImage)
+                        {
+                            <!-- Изображение с превью -->
+                <a href="@msg.FileUrl" target="_blank">
+                    <img src="@msg.FileUrl" alt="@msg.FileName"
+                         style="max-width:300px;max-height:200px;border-radius:4px;margin-top:4px;">
+                </a>
+                <div class="small text-muted mt-1">
+                    📎 <a href="@msg.FileUrl" download="@msg.FileName">@msg.FileName</a>
+                </div>
+                        }
+                        else
+                        {
+ <!-- Обычный файл (не изображение) -->
+                <div class="d-flex align-items-center gap-2 mt-1">
+                    <span>📄</span>
+                    <a href="@msg.FileUrl" download="@msg.FileName" class="text-decoration-none">
+                        @msg.FileName
+                    </a>
+                </div>
+                        }
+                    }
+                    else if (msg.IsVoice && !string.IsNullOrEmpty(msg.FileUrl))
+                    {
+ <!-- Голосовое сообщение с аудиоплеером -->
+                <div class="mt-1">
+                    <audio controls src="@msg.FileUrl" style="max-width:300px;"></audio>
+                    <div class="small text-muted">🎤 Голосовое сообщение</div>
+                </div>
+                    }
+                    else
+                    {
+ <!-- Обычное текстовое сообщение -->
+                @msg.Text
+                    }
+            </div>
+
+            <!-- Подвал сообщения: реакции и статус доставки -->
+            <div class="message-footer mt-1 d-flex justify-content-between align-items-center">
+
+                <!-- Блок реакций: эмодзи под сообщением -->
+                <div class="message-reactions" data-message-id="@msg.Id">
+                    @if (msg.Reactions != null && msg.Reactions.Any())
+                        {
+                            var grouped = msg.Reactions.GroupBy(r => r.Emoji);
+                            foreach (var group in grouped)
+                            {
+                                var userNames = string.Join(", ", group.Select(r => r.User?.FullName ?? r.User?.UserName ?? "Unknown"));
+                    <span class="reaction-badge"
+                          data-emoji="@group.Key"
+                          data-users="@userNames"
+                          style="cursor:pointer;background:var(--bg-secondary);padding:2px 6px;border-radius:10px;font-size:0.8rem;margin-right:4px;">
+                        @group.Key @group.Count()
+                    </span>
+                            }
+                        }
+
+                    <!-- Контейнер для кнопки и выпадающей панели -->
+                    <div class="position-relative d-inline-block">
+                        <button class="btn btn-sm btn-link p-0 add-reaction-btn" data-message-id="@msg.Id" title="Добавить реакцию" style="font-size: 1.1rem;">➕</button>
+
+                        <!-- Панель выбора реакций (скрыта по умолчанию) -->
+                        <div class="reaction-picker shadow-sm" style="display: none;">
+                            <span class="emoji-option" data-emoji="👍">👍</span>
+                            <span class="emoji-option" data-emoji="❤️">❤️</span>
+                            <span class="emoji-option" data-emoji="😂">😂</span>
+                            <span class="emoji-option" data-emoji="😮">😮</span>
+                            <span class="emoji-option" data-emoji="😢">😢</span>
+                            <span class="emoji-option" data-emoji="😡">😡</span>
+                            <span class="emoji-option" data-emoji="🎉">🎉</span>
+                            <span class="emoji-option" data-emoji="🔥">🔥</span>
+                            <span class="emoji-option" data-emoji="👏">👏</span>
+                            <span class="emoji-option" data-emoji="🤔">🤔</span>
+                            <span class="emoji-option" data-emoji="👎">👎</span>
+                            <span class="emoji-option" data-emoji="💯">💯</span>
+                            <span class="emoji-option" data-emoji="🚀">🚀</span>
+                            <span class="emoji-option" data-emoji="✨">✨</span>
+                            <span class="emoji-option" data-emoji="🤝">🤝</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Статус доставки сообщения (галочки) -->
+                <div class="message-status" data-message-id="@msg.Id" data-status="@((int)msg.Status)">
+                    @if (msg.SenderId == currentUserId)
+                        {
+                            if (msg.Status == MessageStatus.Sent)
+                            {
+                    <span style="color: #999; font-size: 0.8rem;">✓</span>
+                            }
+                            else if (msg.Status == MessageStatus.Delivered)
+                            {
+                    <span style="color: #999; font-size: 0.8rem;">✓✓</span>
+                            }
+                            else if (msg.Status == MessageStatus.Read)
+                            {
+                    <span style="color: #0084ff; font-size: 0.8rem;">✓✓</span>
+                            }
+                        }
+                </div>
+            </div>
+        </div>
+        }
+    </div>
+
+    <!-- Индикатор "печатает..." -->
+    <div id="typingIndicator" class="text-muted small mb-2" style="height:20px;"></div>
+
+    <!-- Форма отправки сообщения с кнопками: эмодзи, файл, голосовое, текст -->
+    <form id="messageForm" class="d-flex gap-2 align-items-center">
+        <button type="button" id="btnEmoji" class="btn btn-outline-secondary" title="Эмодзи">😊</button>
+        <label class="btn btn-outline-secondary mb-0" title="Прикрепить файл">
+            📎<input type="file" id="fileInput" style="display:none"
+                     accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.txt,.zip,.rar,.ppt,.pptx,.xls,.xlsx,.mp3,.wav,.ogg,.webm" />
+        </label>
+        <label class="btn btn-outline-secondary mb-0" title="Отправить аудиофайл">
+            🎵<input type="file" id="voiceFileInput" style="display:none" accept="audio/*" />
+        </label>
+        <button type="button" id="btnRecordVoice" class="btn btn-outline-danger" title="Записать голосовое">🔴</button>
+        <input type="text" id="messageInput" class="form-control"
+               placeholder="Введите сообщение..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary">Отправить</button>
+    </form>
+
+    <!-- Всплывающая панель с эмодзи (800+ стикеров) -->
+    <div id="emojiPanel" class="card mt-2 p-2"
+         style="display:none;position:absolute;z-index:1000;background:var(--card-bg,#fff);border:1px solid var(--border-color,#dee2e6);border-radius:8px;max-width:400px;max-height:300px;overflow-y:auto;">
+        <div class="d-flex flex-wrap gap-1" style="font-size:1.3rem;cursor:pointer;">
+            <!-- Эмодзи: эмоции -->
+            <span data-emoji="😀">😀</span><span data-emoji="😃">😃</span><span data-emoji="😄">😄</span><span data-emoji="😁">😁</span><span data-emoji="😆">😆</span><span data-emoji="😅">😅</span><span data-emoji="🤣">🤣</span><span data-emoji="😂">😂</span><span data-emoji="🙂">🙂</span><span data-emoji="🙃">🙃</span><span data-emoji="😉">😉</span><span data-emoji="😊">😊</span><span data-emoji="😇">😇</span><span data-emoji="🥰">🥰</span><span data-emoji="😍">😍</span><span data-emoji="🤩">🤩</span><span data-emoji="😘">😘</span><span data-emoji="😗">😗</span><span data-emoji="😚">😚</span><span data-emoji="😙">😙</span><span data-emoji="🥲">🥲</span><span data-emoji="😋">😋</span><span data-emoji="😛">😛</span><span data-emoji="😜">😜</span><span data-emoji="🤪">🤪</span><span data-emoji="😝">😝</span><span data-emoji="🤑">🤑</span><span data-emoji="🤗">🤗</span><span data-emoji="🤭">🤭</span><span data-emoji="🤫">🤫</span><span data-emoji="🤔">🤔</span><span data-emoji="🤐">🤐</span><span data-emoji="🤨">🤨</span><span data-emoji="😐">😐</span><span data-emoji="😑">😑</span><span data-emoji="😶">😶</span><span data-emoji="😏">😏</span><span data-emoji="😒">😒</span><span data-emoji="🙄">🙄</span><span data-emoji="😬">😬</span><span data-emoji="🤥">🤥</span><span data-emoji="😌">😌</span><span data-emoji="😔">😔</span><span data-emoji="😪">😪</span><span data-emoji="🤤">🤤</span><span data-emoji="😴">😴</span><span data-emoji="😷">😷</span><span data-emoji="🤒">🤒</span><span data-emoji="🤕">🤕</span><span data-emoji="🤢">🤢</span><span data-emoji="🤮">🤮</span><span data-emoji="🥵">🥵</span><span data-emoji="🥶">🥶</span><span data-emoji="🥴">🥴</span><span data-emoji="😵">😵</span><span data-emoji="🤯">🤯</span><span data-emoji="🤠">🤠</span><span data-emoji="🥳">🥳</span><span data-emoji="🥸">🥸</span><span data-emoji="😎">😎</span><span data-emoji="🤓">🤓</span><span data-emoji="🧐">🧐</span>
+            <!-- Эмодзи: жесты -->
+            <span data-emoji="👍">👍</span><span data-emoji="👎">👎</span><span data-emoji="👌">👌</span><span data-emoji="🤌">🤌</span><span data-emoji="🤏">🤏</span><span data-emoji="✌️">✌️</span><span data-emoji="🤞">🤞</span><span data-emoji="🤟">🤟</span><span data-emoji="🤘">🤘</span><span data-emoji="🤙">🤙</span><span data-emoji="👈">👈</span><span data-emoji="👉">👉</span><span data-emoji="👆">👆</span><span data-emoji="🖕">🖕</span><span data-emoji="👇">👇</span><span data-emoji="☝️">☝️</span><span data-emoji="👋">👋</span><span data-emoji="🤚">🤚</span><span data-emoji="🖐️">🖐️</span><span data-emoji="✋">✋</span><span data-emoji="🖖">🖖</span><span data-emoji="👏">👏</span><span data-emoji="🙌">🙌</span><span data-emoji="🤲">🤲</span><span data-emoji="🤝">🤝</span><span data-emoji="🙏">🙏</span><span data-emoji="💪">💪</span>
+            <!-- Эмодзи: сердца -->
+            <span data-emoji="❤️">❤️</span><span data-emoji="🧡">🧡</span><span data-emoji="💛">💛</span><span data-emoji="💚">💚</span><span data-emoji="💙">💙</span><span data-emoji="💜">💜</span><span data-emoji="🖤">🖤</span><span data-emoji="🤍">🤍</span><span data-emoji="🤎">🤎</span><span data-emoji="💔">💔</span><span data-emoji="❣️">❣️</span><span data-emoji="💕">💕</span><span data-emoji="💞">💞</span><span data-emoji="💓">💓</span><span data-emoji="💗">💗</span><span data-emoji="💖">💖</span><span data-emoji="💘">💘</span><span data-emoji="💝">💝</span>
+            <!-- Эмодзи: символы и еда -->
+            <span data-emoji="🔥">🔥</span><span data-emoji="✨">✨</span><span data-emoji="🎉">🎉</span><span data-emoji="🚀">🚀</span><span data-emoji="💯">💯</span><span data-emoji="🎵">🎵</span><span data-emoji="🎮">🎮</span><span data-emoji="🍕">🍕</span><span data-emoji="☕">☕</span><span data-emoji="🎂">🎂</span><span data-emoji="🍔">🍔</span><span data-emoji="🍟">🍟</span><span data-emoji="🌭">🌭</span><span data-emoji="🍿">🍿</span><span data-emoji="🍩">🍩</span><span data-emoji="🍪">🍪</span><span data-emoji="🍰">🍰</span><span data-emoji="🧁">🧁</span><span data-emoji="🍫">🍫</span><span data-emoji="🍬">🍬</span><span data-emoji="🍭">🍭</span>
+            <!-- Эмодзи: животные -->
+            <span data-emoji="🐶">🐶</span><span data-emoji="🐱">🐱</span><span data-emoji="🐭">🐭</span><span data-emoji="🐹">🐹</span><span data-emoji="🐰">🐰</span><span data-emoji="🦊">🦊</span><span data-emoji="🐻">🐻</span><span data-emoji="🐼">🐼</span><span data-emoji="🐨">🐨</span><span data-emoji="🐯">🐯</span><span data-emoji="🦁">🦁</span><span data-emoji="🐮">🐮</span><span data-emoji="🐷">🐷</span><span data-emoji="🐸">🐸</span><span data-emoji="🐵">🐵</span>
+            <!-- Эмодзи: природа и погода -->
+            <span data-emoji="🌍">🌍</span><span data-emoji="🌎">🌎</span><span data-emoji="🌏">🌏</span><span data-emoji="🌑">🌑</span><span data-emoji="🌒">🌒</span><span data-emoji="🌓">🌓</span><span data-emoji="🌔">🌔</span><span data-emoji="🌕">🌕</span><span data-emoji="🌖">🌖</span><span data-emoji="🌗">🌗</span><span data-emoji="🌘">🌘</span><span data-emoji="🌙">🌙</span><span data-emoji="⭐">⭐</span><span data-emoji="🌟">🌟</span><span data-emoji="☀️">☀️</span><span data-emoji="⛅">⛅</span><span data-emoji="☁️">☁️</span><span data-emoji="🌧️">🌧️</span><span data-emoji="⛈️">⛈️</span><span data-emoji="❄️">❄️</span><span data-emoji="☃️">☃️</span><span data-emoji="🌈">🌈</span>
+        </div>
+    </div>
+
+    <!-- Превью выбранного файла перед отправкой -->
+    <div id="filePreview" class="mt-2 small text-muted" style="display:none;">
+        📄 <span id="fileName"></span>
+        <button type="button" id="removeFile" class="btn-close btn-close-sm ms-2"></button>
+    </div>
+
+    <!-- Блок видеоконференции (Jitsi Meet) -->
+    <div class="mt-4 p-3 border rounded bg-light">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">🎥 Видеоконференция</h5>
+            <div>
+                <button id="btnStartVideo" class="btn btn-success btn-sm">Начать</button>
+                <button id="btnStopVideo" class="btn btn-danger btn-sm" style="display:none;">Завершить</button>
+            </div>
+        </div>
+        <div id="jitsi-container" style="height:400px;width:100%;margin-top:10px;background:#000;display:none;"></div>
+    </div>
+</div>
+
+<!-- ============================================ -->
+<!-- РАЗДЕЛ 2: ПОДКЛЮЧЕНИЕ ВНЕШНИХ БИБЛИОТЕК -->
+<!-- ============================================ -->
+<!-- SignalR для real-time взаимодействия -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<!-- Jitsi Meet API для видеоконференций -->
+<script src="https://meet.jit.si/external_api.js"></script>
+
+<!-- ============================================ -->
+<!-- РАЗДЕЛ 3: JAVASCRIPT ЛОГИКА ЧАТА -->
+<!-- ============================================ -->
+
+<script>
+    // ========================================
+    // СЕКЦИЯ 3.1: ИНИЦИАЛИЗАЦИЯ ПЕРЕМЕННЫХ
+    // ========================================
+
+    console.log("🚀 Chat.js загружен");
+
+    // SignalR подключение к серверу
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("/chatHub")
+        .withAutomaticReconnect()
+        .configureLogging(signalR.LogLevel.Information)
+        .build();
+
+    // DOM элементы интерфейса
+    const messagesList = document.getElementById("messagesList");
+    const messageForm = document.getElementById("messageForm");
+    const messageInput = document.getElementById("messageInput");
+    const typingIndicator = document.getElementById("typingIndicator");
+
+    // НОВОЕ: Элементы для поиска и пагинации
+    const searchInput = document.getElementById("searchInput");
+    const btnClearSearch = document.getElementById("btnClearSearch");
+    const loadingIndicator = document.getElementById("loadingIndicator");
+
+    // Идентификаторы текущей комнаты и пользователя
+    const roomId = @Model.RoomId;
+    const currentUserId = "@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value";
+
+    // Элементы для работы с файлами
+    const fileInput = document.getElementById("fileInput");
+    const voiceFileInput = document.getElementById("voiceFileInput");
+    const filePreview = document.getElementById("filePreview");
+    const fileNameSpan = document.getElementById("fileName");
+    const removeFileBtn = document.getElementById("removeFile");
+    let selectedFile = null;
+    let isVoiceFile = false;
+
+    // Элементы для записи голосовых сообщений
+    const btnRecordVoice = document.getElementById("btnRecordVoice");
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+
+    // Элементы панели эмодзи
+    const btnEmoji = document.getElementById("btnEmoji");
+    const emojiPanel = document.getElementById("emojiPanel");
+
+    // Флаги состояния
+    let isFormHandlerAttached = false;
+    let connectionStarted = false;
+    let isTyping = false;
+
+    // НОВОЕ: Состояние пагинации
+    let isLoadingMore = false;
+    let hasMoreMessages = true;
+    let loadedMessagesCount = document.querySelectorAll('.message-item').length;
+    let searchTimeout = null;
+    let isSearchMode = false;
+
+    // ========================================
+    // СЕКЦИЯ 3.2: ПОДКЛЮЧЕНИЕ К SIGNALR
+    // ========================================
+
+    /**
+     * Устанавливает соединение с SignalR хабом и присоединяется к комнате
+     * Автоматически переподключается при ошибке через 2 секунды
+     */
+    async function startConnection() {
+        if (connectionStarted) return;
+        connectionStarted = true;
+        try {
+            await connection.start();
+            await connection.invoke("JoinRoom", roomId);
+            console.log("✅ Подключено к комнате", roomId);
+
+            // Обновляем статусы исторических сообщений при входе
+            updateHistoricalMessagesStatus();
+
+        } catch (err) {
+            console.error("❌ Ошибка SignalR:", err);
+            connectionStarted = false;
+            setTimeout(startConnection, 2000);
+        }
+    }
+
+    // Обновляет статусы сообщений, загруженных при открытии страницы
+    function updateHistoricalMessagesStatus() {
+        const messages = document.querySelectorAll('.message-item');
+        messages.forEach(msg => {
+            const senderId = msg.dataset.senderId;
+            const statusEl = msg.querySelector('.message-status');
+
+            if (senderId && senderId !== currentUserId && statusEl) {
+                const currentStatus = parseInt(statusEl.dataset.status);
+                if (currentStatus === 0) {
+                    const messageId = parseInt(msg.dataset.messageId);
+                    connection.invoke('UpdateMessageStatus', messageId, 1).catch(console.error);
+                }
+            }
+        });
+    }
+
+    // ========================================
+    // СЕКЦИЯ 3.2.1: INFINITE SCROLL И ПОИСК
+    // ========================================
+
+    /**
+     * Загружает сообщения с сервера с пагинацией
+     * ИСПРАВЛЕНО: добавлены credentials: 'include' для передачи cookie авторизации
+     */
+    async function loadMessages(skip, search = null) {
+        const params = new URLSearchParams({
+            roomId: roomId,
+            skip: skip,
+            take: 50
+        });
+        if (search) params.append('search', search);
+
+        try {
+            const response = await fetch(`/api/messages?${params}`, {
+                method: 'GET',
+                credentials: 'include', // ВАЖНО: передаём cookie авторизации
+                headers: {
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (!response.ok) {
+                console.error(`❌ API вернул статус ${response.status}`);
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log(`✅ Загружено ${data.messages?.length || 0} сообщений, hasMore: ${data.hasMore}`);
+            return data;
+        } catch (err) {
+            console.error("❌ Ошибка loadMessages:", err);
+            throw err;
+        }
+    }
+
+    /**
+     * Создаёт HTML-элемент сообщения из данных API
+     */
+    function createMessageElement(msg) {
+        const msgDiv = document.createElement("div");
+        msgDiv.className = "mb-2 message-item position-relative";
+        msgDiv.dataset.messageId = msg.id;
+        msgDiv.dataset.isFile = (msg.isFile || false).toString().toLowerCase();
+        msgDiv.dataset.isVoice = (msg.isVoice || false).toString().toLowerCase();
+        msgDiv.dataset.senderId = msg.senderId || '';
+        msgDiv.dataset.status = msg.status || 0;
+        msgDiv.dataset.timestamp = msg.timestamp;
+
+        // Содержимое сообщения
+        let contentHtml = escapeHtml(msg.text || '');
+        if (msg.isDeleted) {
+            msgDiv.classList.add('deleted', 'text-muted', 'fst-italic', 'small');
+            contentHtml = '[Сообщение удалено]';
+        } else if (msg.isFile && msg.fileUrl) {
+            const ext = msg.fileName?.split('.').pop()?.toLowerCase();
+            contentHtml = (['jpg', 'jpeg', 'png', 'gif'].includes(ext))
+                ? `<a href="${msg.fileUrl}" target="_blank"><img src="${msg.fileUrl}" alt="${escapeHtml(msg.fileName)}" style="max-width:300px;max-height:200px;border-radius:4px;margin-top:4px;"></a><div class="small text-muted mt-1">📎 <a href="${msg.fileUrl}" download="${escapeHtml(msg.fileName)}">${escapeHtml(msg.fileName)}</a></div>`
+                : `<div class="d-flex align-items-center gap-2 mt-1"><span>📄</span><a href="${msg.fileUrl}" download="${escapeHtml(msg.fileName)}" class="text-decoration-none">${escapeHtml(msg.fileName)}</a></div>`;
+        } else if (msg.isVoice && msg.fileUrl) {
+            contentHtml = `<div class="mt-1"><audio controls src="${msg.fileUrl}" style="max-width:300px;"></audio><div class="small text-muted">🎤 Голосовое сообщение</div></div>`;
+        }
+
+        // Кнопки действий
+        const actionsHtml = (msg.senderId === currentUserId && !msg.isDeleted)
+            ? `<div class="message-actions position-absolute top-0 end-0 p-1" style="display:none;background:var(--bg-primary,#fff);border-radius:4px;z-index:10;"><button class="btn btn-sm btn-link text-muted p-0 me-1 edit-btn" data-id="${msg.id}">✏️</button><button class="btn btn-sm btn-link text-danger p-0 delete-btn" data-id="${msg.id}">🗑️</button></div>`
+            : '';
+
+        // Реакции
+        let reactionsHtml = '';
+        if (msg.reactions && msg.reactions.length > 0) {
+            reactionsHtml = msg.reactions.map(r => {
+                const usersList = (r.users || []).join(', ');
+                return `<span class="reaction-badge" data-emoji="${r.emoji}" data-users="${escapeHtml(usersList)}" style="cursor:pointer;background:var(--bg-secondary);padding:2px 6px;border-radius:10px;font-size:0.8rem;margin-right:4px;">${r.emoji} ${r.count}</span>`;
+            }).join('');
+        }
+        reactionsHtml += `
+            <div class="position-relative d-inline-block">
+                <button class="btn btn-sm btn-link p-0 add-reaction-btn" data-message-id="${msg.id}" title="Добавить реакцию" style="font-size: 1.1rem;">➕</button>
+                <div class="reaction-picker shadow-sm" style="display: none;">
+                    <span class="emoji-option" data-emoji="👍">👍</span>
+                    <span class="emoji-option" data-emoji="❤️">❤️</span>
+                    <span class="emoji-option" data-emoji="😂">😂</span>
+                    <span class="emoji-option" data-emoji="😮">😮</span>
+                    <span class="emoji-option" data-emoji="😢">😢</span>
+                    <span class="emoji-option" data-emoji="😡">😡</span>
+                    <span class="emoji-option" data-emoji="🎉">🎉</span>
+                    <span class="emoji-option" data-emoji="🔥">🔥</span>
+                    <span class="emoji-option" data-emoji="👏">👏</span>
+                    <span class="emoji-option" data-emoji="🤔">🤔</span>
+                    <span class="emoji-option" data-emoji="👎">👎</span>
+                    <span class="emoji-option" data-emoji="💯">💯</span>
+                    <span class="emoji-option" data-emoji="🚀">🚀</span>
+                    <span class="emoji-option" data-emoji="✨">✨</span>
+                    <span class="emoji-option" data-emoji="🤝">🤝</span>
+                </div>
+            </div>`;
+
+        // Статус
+        const statusHtml = (msg.senderId === currentUserId && !msg.isDeleted)
+            ? `<div class="message-status" data-message-id="${msg.id}" data-status="${msg.status || 0}">${msg.status === 2 ? '<span style="color: #0084ff; font-size: 0.8rem;">✓✓</span>' : msg.status === 1 ? '<span style="color: #999; font-size: 0.8rem;">✓✓</span>' : '<span style="color: #999; font-size: 0.8rem;">✓</span>'}</div>`
+            : '';
+
+        // Форматирование времени
+        const time = new Date(msg.timestamp).toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+
+        const editedMark = msg.isEdited ? '<small class="fst-italic">(изм.)</small>' : '';
+
+        msgDiv.innerHTML = `
+            ${actionsHtml}
+            <small class="text-muted d-block">[${time}] <strong>${escapeHtml(msg.senderName)}</strong> ${editedMark}</small>
+            <div class="message-text mt-1">${contentHtml}</div>
+            <div class="message-footer mt-1 d-flex justify-content-between align-items-center">
+                <div class="message-reactions" data-message-id="${msg.id}">${reactionsHtml}</div>
+                ${statusHtml}
+            </div>`;
+
+        return msgDiv;
+    }
+
+    /**
+     * Обработчик прокрутки вверх - подгружает старые сообщения
+     */
+    messagesList.addEventListener('scroll', async () => {
+        // Если идёт поиск - не подгружаем историю
+        if (isSearchMode) return;
+
+        // Если уже загружаем или больше нет сообщений - выходим
+        if (isLoadingMore || !hasMoreMessages) return;
+
+        // Отладка: проверяем позицию прокрутки
+        console.log(`📜 ScrollTop: ${messagesList.scrollTop}, isLoading: ${isLoadingMore}, hasMore: ${hasMoreMessages}`);
+
+        // Если прокрутили к верху (с небольшим запасом 50px)
+        if (messagesList.scrollTop < 50) {
+            console.log("🔝 Достигнут верх! Загружаем старые сообщения...");
+            isLoadingMore = true;
+            loadingIndicator.style.display = 'block';
+
+            const oldScrollHeight = messagesList.scrollHeight;
+            const oldScrollTop = messagesList.scrollTop;
+
+            try {
+                const data = await loadMessages(loadedMessagesCount);
+                console.log("📦 Данные от API:", data);
+
+                if (data.messages && data.messages.length > 0) {
+                    const fragment = document.createDocumentFragment();
+                    data.messages.forEach(msg => {
+                        fragment.appendChild(createMessageElement(msg));
+                    });
+                    messagesList.insertBefore(fragment, messagesList.firstChild);
+
+                    const newScrollHeight = messagesList.scrollHeight;
+                    messagesList.scrollTop = oldScrollTop + (newScrollHeight - oldScrollHeight);
+
+                    loadedMessagesCount += data.messages.length;
+                    hasMoreMessages = data.hasMore;
+                    console.log(`✅ Загружено ${data.messages.length} сообщений. Всего: ${loadedMessagesCount}`);
+                } else {
+                    hasMoreMessages = false;
+                    console.log("📭 Больше сообщений нет");
+                }
+
+            } catch (err) {
+                console.error("❌ Ошибка загрузки истории:", err);
+                addSystemMessage(`⚠️ Не удалось загрузить историю: ${err.message}`);
+            } finally {
+                isLoadingMore = false;
+                loadingIndicator.style.display = 'none';
+            }
+        }
+
+        // Обработчик статусов "прочитано" при прокрутке
+        const unreadMessages = document.querySelectorAll('.message-status[data-status="1"]');
+        unreadMessages.forEach(el => {
+            const rect = el.getBoundingClientRect();
+            const listRect = messagesList.getBoundingClientRect();
+            if (rect.top >= listRect.top && rect.bottom <= listRect.bottom) {
+                const messageId = parseInt(el.dataset.messageId);
+                connection.invoke('UpdateMessageStatus', messageId, 2).catch(console.error);
+            }
+        });
+    });
+
+    /**
+     * Обработчик поиска - с debounce (300ms задержка)
+     */
+    searchInput?.addEventListener('input', () => {
+        clearTimeout(searchTimeout);
+        const query = searchInput.value.trim();
+
+        btnClearSearch.style.display = query ? 'inline-block' : 'none';
+
+        searchTimeout = setTimeout(async () => {
+            if (!query) {
+                // Если поиск очищен - возвращаемся к обычному режиму
+                isSearchMode = false;
+                await reloadMessages();
+                return;
+            }
+
+            isSearchMode = true;
+            loadingIndicator.style.display = 'block';
+
+            try {
+                const data = await loadMessages(0, query);
+
+                // Очищаем список
+                messagesList.innerHTML = '';
+
+                if (data.messages && data.messages.length > 0) {
+                    data.messages.forEach(msg => {
+                        messagesList.appendChild(createMessageElement(msg));
+                    });
+
+                    // Подсветка найденного текста
+                    highlightSearchResults(query);
+                } else {
+                    messagesList.innerHTML = '<div class="text-center text-muted py-4">🔍 Ничего не найдено</div>';
+                }
+
+                loadedMessagesCount = data.messages ? data.messages.length : 0;
+                hasMoreMessages = data.hasMore;
+            } catch (err) {
+                console.error("❌ Ошибка поиска:", err);
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        }, 300); // Debounce 300ms
+    });
+
+    /**
+     * Кнопка очистки поиска
+     */
+    btnClearSearch?.addEventListener('click', () => {
+        searchInput.value = '';
+        btnClearSearch.style.display = 'none';
+        isSearchMode = false;
+        reloadMessages();
+    });
+
+    /**
+     * Перезагружает последние сообщения (без поиска)
+     */
+    async function reloadMessages() {
+        loadingIndicator.style.display = 'block';
+        try {
+            const data = await loadMessages(0);
+            messagesList.innerHTML = '';
+            if (data.messages) {
+                data.messages.forEach(msg => {
+                    messagesList.appendChild(createMessageElement(msg));
+                });
+            }
+            loadedMessagesCount = data.messages ? data.messages.length : 0;
+            hasMoreMessages = data.hasMore;
+            messagesList.scrollTop = messagesList.scrollHeight;
+        } catch (err) {
+            console.error("❌ Ошибка перезагрузки:", err);
+        } finally {
+            loadingIndicator.style.display = 'none';
+        }
+    }
+
+    /**
+     * Подсветка найденного текста в сообщениях
+     */
+    function highlightSearchResults(query) {
+        if (!query) return;
+        const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+        document.querySelectorAll('.message-text').forEach(el => {
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+            let node;
+            while (node = walker.nextNode()) {
+                if (regex.test(node.nodeValue)) {
+                    const span = document.createElement('span');
+                    span.innerHTML = node.nodeValue.replace(regex, '<mark style="background: #fff59d; padding: 0 2px; border-radius: 2px;">$1</mark>');
+                    node.parentNode.replaceChild(span, node);
+                }
+            }
+        });
+    }
+
+    // ========================================
+    // СЕКЦИЯ 3.3: ОБРАБОТЧИКИ СОБЫТИЙ SIGNALR
+    // ========================================
+
+    connection.on("ReceiveMessage", (user, text, timestamp, fileUrl, fileName, isFile, isVoice, messageId, senderId, status) => {
+        const time = new Date(timestamp).toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+
+        const msgDiv = document.createElement("div");
+        msgDiv.className = "mb-2 message-item position-relative";
+        msgDiv.dataset.messageId = messageId;
+        msgDiv.dataset.isFile = (isFile || false).toString().toLowerCase();
+        msgDiv.dataset.isVoice = (isVoice || false).toString().toLowerCase();
+        msgDiv.dataset.senderId = senderId || '';
+        msgDiv.dataset.status = status || 0;
+
+        let contentHtml = escapeHtml(text);
+        if (isFile && fileUrl) {
+            const ext = fileName?.split('.').pop()?.toLowerCase();
+            contentHtml = (['jpg', 'jpeg', 'png', 'gif'].includes(ext))
+                ? `<a href="${fileUrl}" target="_blank"><img src="${fileUrl}" alt="${escapeHtml(fileName)}" style="max-width:300px;max-height:200px;border-radius:4px;margin-top:4px;"></a><div class="small text-muted mt-1">📎 <a href="${fileUrl}" download="${escapeHtml(fileName)}">${escapeHtml(fileName)}</a></div>`
+                : `<div class="d-flex align-items-center gap-2 mt-1"><span>📄</span><a href="${fileUrl}" download="${escapeHtml(fileName)}" class="text-decoration-none">${escapeHtml(fileName)}</a></div>`;
+        } else if (isVoice && fileUrl) {
+            contentHtml = `<div class="mt-1"><audio controls src="${fileUrl}" style="max-width:300px;"></audio><div class="small text-muted">🎤 Голосовое сообщение</div></div>`;
+        }
+
+        const actionsHtml = (senderId === currentUserId)
+            ? `<div class="message-actions position-absolute top-0 end-0 p-1" style="display:none;background:var(--bg-primary,#fff);border-radius:4px;z-index:10;"><button class="btn btn-sm btn-link text-muted p-0 me-1 edit-btn" data-id="${messageId}">✏️</button><button class="btn btn-sm btn-link text-danger p-0 delete-btn" data-id="${messageId}">🗑️</button></div>`
+            : '';
+
+        const reactionsHtml = `
+            <div class="message-reactions" data-message-id="${messageId}">
+                <div class="position-relative d-inline-block">
+                    <button class="btn btn-sm btn-link p-0 add-reaction-btn" data-message-id="${messageId}" title="Добавить реакцию" style="font-size: 1.1rem;">➕</button>
+                    <div class="reaction-picker shadow-sm" style="display: none;">
+                        <span class="emoji-option" data-emoji="👍">👍</span>
+                        <span class="emoji-option" data-emoji="❤️">❤️</span>
+                        <span class="emoji-option" data-emoji="😂">😂</span>
+                        <span class="emoji-option" data-emoji="😮">😮</span>
+                        <span class="emoji-option" data-emoji="😢">😢</span>
+                        <span class="emoji-option" data-emoji="😡">😡</span>
+                        <span class="emoji-option" data-emoji="🎉">🎉</span>
+                        <span class="emoji-option" data-emoji="🔥">🔥</span>
+                        <span class="emoji-option" data-emoji="👏">👏</span>
+                        <span class="emoji-option" data-emoji="🤔">🤔</span>
+                        <span class="emoji-option" data-emoji="👎">👎</span>
+                        <span class="emoji-option" data-emoji="💯">💯</span>
+                        <span class="emoji-option" data-emoji="🚀">🚀</span>
+                        <span class="emoji-option" data-emoji="✨">✨</span>
+                        <span class="emoji-option" data-emoji="🤝">🤝</span>
+                    </div>
+                </div>
+            </div>`;
+
+        const statusHtml = (senderId === currentUserId)
+            ? `<div class="message-status" data-message-id="${messageId}" data-status="0"><span style="color: #999; font-size: 0.8rem;">✓</span></div>`
+            : '';
+
+        msgDiv.innerHTML = `${actionsHtml}<small class="text-muted d-block">[${time}] <strong>${escapeHtml(user)}</strong></small><div class="message-text mt-1">${contentHtml}</div><div class="message-footer mt-1 d-flex justify-content-between align-items-center">${reactionsHtml}${statusHtml}</div>`;
+
+        messagesList.appendChild(msgDiv);
+        messagesList.scrollTop = messagesList.scrollHeight;
+        applyFilter();
+
+        if (senderId !== currentUserId) {
+            setTimeout(() => {
+                connection.invoke('UpdateMessageStatus', messageId, 1).catch(console.error);
+            }, 500);
+        }
+    });
+
+    connection.on("MessageStatusUpdated", (messageId, status) => {
+        const statusEl = document.querySelector(`.message-status[data-message-id="${messageId}"]`);
+        if (statusEl) {
+            statusEl.dataset.status = status;
+            updateStatusIcon(statusEl, status);
+        }
+    });
+
+    connection.on("ReactionsUpdated", (messageId, reactions) => {
+        const reactionsContainer = document.querySelector(`.message-reactions[data-message-id="${messageId}"]`);
+        if (reactionsContainer) {
+            let html = '';
+
+            reactions.forEach(r => {
+                const usersList = (r.users || []).join(', ');
+                html += `<span class="reaction-badge"
+                              data-emoji="${r.emoji}"
+                              data-users="${escapeHtml(usersList)}"
+                              style="cursor:pointer;background:var(--bg-secondary);padding:2px 6px;border-radius:10px;font-size:0.8rem;margin-right:4px;">${r.emoji} ${r.count}</span>`;
+            });
+
+            html += `
+                <div class="position-relative d-inline-block">
+                    <button class="btn btn-sm btn-link p-0 add-reaction-btn" data-message-id="${messageId}" title="Добавить реакцию" style="font-size: 1.1rem;">➕</button>
+                    <div class="reaction-picker shadow-sm" style="display: none;">
+                        <span class="emoji-option" data-emoji="👍">👍</span>
+                        <span class="emoji-option" data-emoji="❤️">❤️</span>
+                        <span class="emoji-option" data-emoji="😂">😂</span>
+                        <span class="emoji-option" data-emoji="😮">😮</span>
+                        <span class="emoji-option" data-emoji="😢">😢</span>
+                        <span class="emoji-option" data-emoji="😡">😡</span>
+                        <span class="emoji-option" data-emoji="🎉">🎉</span>
+                        <span class="emoji-option" data-emoji="🔥">🔥</span>
+                        <span class="emoji-option" data-emoji="👏">👏</span>
+                        <span class="emoji-option" data-emoji="🤔">🤔</span>
+                        <span class="emoji-option" data-emoji="👎">👎</span>
+                        <span class="emoji-option" data-emoji="💯">💯</span>
+                        <span class="emoji-option" data-emoji="🚀">🚀</span>
+                        <span class="emoji-option" data-emoji="✨">✨</span>
+                        <span class="emoji-option" data-emoji="🤝">🤝</span>
+                    </div>
+                </div>
+            `;
+
+            reactionsContainer.innerHTML = html;
+        }
+    });
+
+    connection.on("UserJoined", u => addSystemMessage(`🟢 ${u} присоединился`));
+    connection.on("UserLeft", u => addSystemMessage(`🔴 ${u} покинул чат`));
+    connection.on("UserTyping", u => {
+        typingIndicator.textContent = `✍️ ${u} печатает...`;
+        setTimeout(() => { typingIndicator.textContent = ""; }, 3000);
+    });
+    connection.on("MessageEdited", (id, text) => {
+        const el = document.querySelector(`.message-item[data-message-id="${id}"] .message-text`);
+        if (el) el.textContent = text;
+    });
+    connection.on("MessageDeleted", id => {
+        const el = document.querySelector(`.message-item[data-message-id="${id}"]`);
+        if (el) {
+            el.classList.add('deleted');
+            el.querySelector('.message-text').textContent = '[Сообщение удалено]';
+            const a = el.querySelector('.message-actions');
+            if (a) a.remove();
+        }
+    });
+
+    // ========================================
+    // СЕКЦИЯ 3.4: ОТПРАВКА СООБЩЕНИЙ
+    // ========================================
+
+    function setupMessageForm() {
+        if (isFormHandlerAttached) return;
+        isFormHandlerAttached = true;
+
+        messageForm.addEventListener("submit", async e => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+
+            if (selectedFile) {
+                await uploadFile(selectedFile, isVoiceFile);
+                selectedFile = null;
+                isVoiceFile = false;
+                fileInput.value = "";
+                voiceFileInput.value = "";
+                filePreview.style.display = "none";
+                return;
+            }
+
+            if (!text) return;
+
+            try {
+                await connection.invoke("SendMessage", roomId, text);
+                messageInput.value = "";
+                messageInput.focus();
+            } catch (err) {
+                console.error("❌ Ошибка:", err);
+                addSystemMessage("⚠️ Не удалось отправить");
+            }
+        });
+    }
+
+    // ========================================
+    // СЕКЦИЯ 3.5-3.14: ОСТАЛЬНАЯ ЛОГИКА
+    // ========================================
+
+    messageInput.addEventListener("input", () => {
+        if (!isTyping) {
+            isTyping = true;
+            connection.invoke("OnUserTyping", roomId).catch(console.error);
+            setTimeout(() => { isTyping = false; }, 2000);
+        }
+    });
+
+    fileInput.addEventListener("change", e => handleFileSelect(e.target.files[0], false));
+    voiceFileInput.addEventListener("change", e => handleFileSelect(e.target.files[0], true));
+
+    function handleFileSelect(file, isVoice) {
+        if (!file) return;
+
+        if (file.size > 10 * 1024 * 1024) {
+            alert("Файл слишком большой (макс. 10 МБ)");
+            fileInput.value = "";
+            voiceFileInput.value = "";
+            return;
+        }
+
+        selectedFile = file;
+        isVoiceFile = isVoice;
+        fileNameSpan.textContent = `${file.name} (${formatFileSize(file.size)})`;
+        filePreview.style.display = "block";
+    }
+
+    removeFileBtn.addEventListener("click", () => {
+        selectedFile = null;
+        isVoiceFile = false;
+        fileInput.value = "";
+        voiceFileInput.value = "";
+        filePreview.style.display = "none";
+    });
+
+    async function uploadFile(file, isVoice = false) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("roomId", roomId.toString());
+        if (isVoice) formData.append("isVoice", "true");
+
+        try {
+            const res = await fetch("/api/files/upload", { method: "POST", body: formData });
+            const txt = await res.text();
+            if (!res.ok) throw new Error(txt || `HTTP ${res.status}`);
+            console.log("✅ Загружено:", JSON.parse(txt));
+        } catch (err) {
+            console.error("❌ Загрузка:", err);
+            addSystemMessage(`⚠️ ${err.message}`);
+        }
+    }
+
+    btnRecordVoice?.addEventListener("click", async () => {
+        if (isRecording) {
+            mediaRecorder?.stop();
+            isRecording = false;
+            btnRecordVoice.textContent = "🔴";
+            btnRecordVoice.classList.remove("btn-danger");
+            btnRecordVoice.classList.add("btn-outline-danger");
+            return;
+        }
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const options = { mimeType: 'audio/webm;codecs=opus' };
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) options.mimeType = 'audio/webm';
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) options.mimeType = 'audio/ogg;codecs=opus';
+
+            mediaRecorder = new MediaRecorder(stream, options);
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = e => {
+                if (e.data.size > 0) audioChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                const mimeType = mediaRecorder.mimeType || 'audio/webm';
+                const audioBlob = new Blob(audioChunks, { type: mimeType });
+                audioBlob.name = `voice_${Date.now()}.${mimeType.includes('ogg') ? 'ogg' : 'webm'}`;
+                await uploadFile(audioBlob, true);
+                stream.getTracks().forEach(t => t.stop());
+            };
+
+            mediaRecorder.start();
+            isRecording = true;
+            btnRecordVoice.textContent = "⏹";
+            btnRecordVoice.classList.remove("btn-outline-danger");
+            btnRecordVoice.classList.add("btn-danger");
+            addSystemMessage("🎤 Запись началась... Нажмите ⏹ для остановки");
+        } catch (err) {
+            console.error("❌ Микрофон:", err);
+            addSystemMessage("⚠️ Нет доступа к микрофону");
+        }
+    });
+
+    function applyFilter() {
+        const filter = document.querySelector('[data-filter].active')?.dataset.filter || 'all';
+        document.querySelectorAll('.message-item').forEach(m => {
+            const isF = m.dataset.isFile === 'true';
+            const isV = m.dataset.isVoice === 'true';
+            m.style.display = (filter === 'all' || (filter === 'file' && isF) || (filter === 'voice' && isV)) ? '' : 'none';
+        });
+    }
+
+    document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', e => {
+        document.querySelectorAll('[data-filter]').forEach(x => x.classList.remove('active'));
+        e.target.classList.add('active');
+        applyFilter();
+    }));
+
+    btnEmoji?.addEventListener('click', e => {
+        e.stopPropagation();
+        emojiPanel.style.display = emojiPanel.style.display === 'none' ? 'block' : 'none';
+        if (emojiPanel.style.display === 'block') {
+            const r = btnEmoji.getBoundingClientRect();
+            emojiPanel.style.top = (r.bottom + window.scrollY) + 'px';
+            emojiPanel.style.left = r.left + 'px';
+        }
+    });
+
+    document.addEventListener('click', e => {
+        if (!emojiPanel.contains(e.target) && e.target !== btnEmoji) {
+            emojiPanel.style.display = 'none';
+        }
+    });
+
+    emojiPanel?.querySelectorAll('[data-emoji]').forEach(s => s.addEventListener('click', (e) => {
+        e.stopPropagation();
+
+        const start = messageInput.selectionStart;
+        const end = messageInput.selectionEnd;
+        const emoji = s.dataset.emoji;
+
+        messageInput.value = messageInput.value.slice(0, start) + emoji + messageInput.value.slice(end);
+
+        const newCursorPos = start + emoji.length;
+        messageInput.selectionStart = newCursorPos;
+        messageInput.selectionEnd = newCursorPos;
+
+        messageInput.focus();
+    }));
+
+    document.getElementById("btnStartVideo")?.addEventListener("click", () => {
+        const c = document.getElementById("jitsi-container");
+        c.style.display = "block";
+        try {
+            window.jitsiApi = new JitsiMeetExternalAPI('meet.jit.si', {
+                roomName: `CodeChat_Room_${roomId}`,
+                width: '100%',
+                height: 400,
+                parentNode: c,
+                lang: 'ru',
+                userInfo: { displayName: "@User.Identity.Name" },
+                configOverwrite: { startWithAudioMuted: true }
+            });
+            document.getElementById("btnStartVideo").style.display = "none";
+            document.getElementById("btnStopVideo").style.display = "inline-block";
+        } catch (e) {
+            c.innerHTML = `<div class="text-white p-3">Ошибка видео</div>`;
+        }
+    });
+
+    document.getElementById("btnStopVideo")?.addEventListener("click", () => {
+        if (window.jitsiApi) {
+            window.jitsiApi.dispose();
+            window.jitsiApi = null;
+        }
+        document.getElementById("jitsi-container").style.display = "none";
+        document.getElementById("jitsi-container").innerHTML = "";
+        document.getElementById("btnStartVideo").style.display = "inline-block";
+        document.getElementById("btnStopVideo").style.display = "none";
+    });
+
+    messagesList?.addEventListener('click', e => {
+        const item = e.target.closest('.message-item');
+        if (!item) return;
+        const id = parseInt(item.dataset.messageId);
+
+        if (e.target.closest('.edit-btn')) {
+            e.stopPropagation();
+            const cur = item.querySelector('.message-text')?.textContent || '';
+            const n = prompt('Редактировать:', cur);
+            if (n && n !== cur) connection.invoke('EditMessage', id, n).catch(console.error);
+        }
+
+        if (e.target.closest('.delete-btn')) {
+            e.stopPropagation();
+            if (confirm('Удалить сообщение?')) connection.invoke('DeleteMessage', id).catch(console.error);
+        }
+
+        if (e.target.closest('.reaction-badge')) {
+            e.stopPropagation();
+            const badge = e.target.closest('.reaction-badge');
+            const emoji = badge.dataset.emoji;
+            connection.invoke('ToggleReaction', id, emoji).catch(console.error);
+        }
+
+        if (e.target.closest('.add-reaction-btn')) {
+            e.stopPropagation();
+            const btn = e.target.closest('.add-reaction-btn');
+            const picker = btn.nextElementSibling;
+
+            document.querySelectorAll('.reaction-picker').forEach(p => {
+                if (p !== picker) p.style.display = 'none';
+            });
+
+            picker.style.display = picker.style.display === 'none' ? 'flex' : 'none';
+        }
+
+        if (e.target.closest('.emoji-option')) {
+            e.stopPropagation();
+            const emojiSpan = e.target.closest('.emoji-option');
+            const emoji = emojiSpan.dataset.emoji;
+            const picker = emojiSpan.closest('.reaction-picker');
+            const reactionsContainer = picker.closest('.message-reactions');
+            const messageId = parseInt(reactionsContainer.dataset.messageId);
+
+            connection.invoke('ToggleReaction', messageId, emoji).catch(console.error);
+
+            picker.style.display = 'none';
+        }
+    });
+
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.reaction-picker') && !e.target.closest('.add-reaction-btn')) {
+            document.querySelectorAll('.reaction-picker').forEach(p => p.style.display = 'none');
+        }
+    });
+
+    function updateStatusIcon(element, status) {
+        if (status === 0) {
+            element.innerHTML = '<span style="color: #999; font-size: 0.8rem;">✓</span>';
+        } else if (status === 1) {
+            element.innerHTML = '<span style="color: #999; font-size: 0.8rem;">✓✓</span>';
+        } else if (status === 2) {
+            element.innerHTML = '<span style="color: #0084ff; font-size: 0.8rem;">✓✓</span>';
+        }
+    }
+
+    function addSystemMessage(t) {
+        const d = document.createElement("div");
+        d.className = "mb-2 text-muted fst-italic";
+        d.textContent = t;
+        messagesList.appendChild(d);
+        messagesList.scrollTop = messagesList.scrollHeight;
+    }
+
+    function escapeHtml(t) {
+        const d = document.createElement("div");
+        d.textContent = t;
+        return d.innerHTML;
+    }
+
+    function formatFileSize(b) {
+        if (b === 0) return "0 Б";
+        const k = 1024, s = ["Б", "КБ", "МБ", "ГБ"];
+        const i = Math.floor(Math.log(b) / Math.log(k));
+        return parseFloat((b / Math.pow(k, i)).toFixed(1)) + " " + s[i];
+    }
+
+    window.addEventListener("beforeunload", async () => {
+        if (connection.state === signalR.HubConnectionState.Connected) {
+            await connection.invoke("LeaveRoom", roomId);
+            await connection.stop();
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+        setupMessageForm();
+        startConnection();
+        applyFilter();
+    });
+
+    if (document.readyState !== 'loading') {
+        setupMessageForm();
+        startConnection();
+        applyFilter();
+    }
+</script>
+
+<!-- ============================================ -->
+<!-- РАЗДЕЛ 4: CSS СТИЛИ КОМПОНЕНТОВ ЧАТА -->
+<!-- ============================================ -->
+
+<style>
+    .message-item {
+        background-color: var(--message-bg, #f1f3f5);
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin: 4px 0;
+    }
+
+        .message-item:hover .message-actions {
+            display: block !important;
+        }
+
+        .message-item.deleted {
+            opacity: 0.6;
+            font-style: italic;
+        }
+
+    .message-actions {
+        background: var(--bg-primary, #fff);
+        border-radius: 4px;
+    }
+
+    .reaction-badge {
+        position: relative;
+        transition: transform 0.2s;
+    }
+
+        .reaction-badge:hover {
+            transform: scale(1.1);
+        }
+
+    .reaction-picker {
+        position: absolute;
+        bottom: 120%;
+        left: 0;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border-color, #dee2e6);
+        border-radius: 20px;
+        padding: 6px 10px;
+        display: flex;
+        gap: 6px;
+        z-index: 1000;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .emoji-option {
+        cursor: pointer;
+        font-size: 1.3rem;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+        padding: 4px;
+        border-radius: 50%;
+        line-height: 1;
+    }
+
+        .emoji-option:hover {
+            transform: scale(1.3);
+            background-color: var(--bg-secondary, #f1f3f5);
+        }
+
+    .reaction-badge::after {
+        content: attr(data-users);
+        position: absolute;
+        bottom: 140%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.9);
+        color: #fff;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        white-space: nowrap;
+        max-width: 250px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease, bottom 0.25s ease;
+        z-index: 1002;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        font-weight: normal;
+        font-style: normal;
+    }
+
+    .reaction-badge::before {
+        content: '';
+        position: absolute;
+        bottom: 125%;
+        left: 50%;
+        transform: translateX(-50%);
+        border: 6px solid transparent;
+        border-top-color: rgba(0, 0, 0, 0.9);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+        z-index: 1002;
+    }
+
+    .reaction-badge:hover::after,
+    .reaction-badge:hover::before {
+        opacity: 1;
+        bottom: 130%;
+    }
+
+    .reaction-badge:hover::before {
+        bottom: 115%;
+    }
+
+    /* НОВОЕ: Подсветка найденного текста */
+    mark {
+        background: #fff59d;
+        padding: 0 2px;
+        border-radius: 2px;
+        color: #000;
+    }
+
+    [data-theme="dark"] mark {
+        background: #f9a825;
+        color: #000;
+    }
+
+    /* НОВОЕ: Индикатор загрузки */
+    #loadingIndicator {
+        padding: 8px;
+    }
+
+    /* ============================================ */
+    /* ТЁМНАЯ ТЕМА ДЛЯ ПАНЕЛИ ПОИСКА */
+    /* ============================================ */
+
+    [data-theme="dark"] .input-group-text {
+        background-color: var(--input-bg, #2d3748) !important;
+        border-color: var(--border-color, #3a3a5a) !important;
+        color: var(--text-primary, #eaeaea) !important;
+    }
+
+    [data-theme="dark"] .input-group {
+        color: var(--text-primary, #eaeaea) !important;
+    }
+
+    [data-theme="dark"] .btn-outline-secondary {
+        color: var(--text-primary, #eaeaea) !important;
+        border-color: var(--border-color, #3a3a5a) !important;
+    }
+
+        [data-theme="dark"] .btn-outline-secondary:hover {
+            background-color: var(--bg-secondary, #16213e) !important;
+            color: var(--text-primary, #eaeaea) !important;
+        }
+</style>

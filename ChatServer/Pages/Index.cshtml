@@ -1,0 +1,51 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Главная";
+}
+
+<div class="text-center mt-5">
+    <h1 class="display-4">Добро пожаловать в CodeChat</h1>
+    <p class="lead">Современный и безопасный корпоративный мессенджер для эффективной коммуникации вашей команды.</p>
+
+    <div class="row mt-5">
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">💬 Общение в реальном времени</h5>
+                    <p class="card-text">Мгновенная отправка текстовых сообщений, файлов и голосовых заметок благодаря технологии SignalR.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">🎥 Видеоконференции</h5>
+                    <p class="card-text">Встроенная интеграция с Jitsi Meet позволяет проводить видеовстречи прямо в интерфейсе чата без установки дополнительного ПО.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">🔒 Безопасность и контроль</h5>
+                    <p class="card-text">Ролевая модель доступа, хеширование паролей (PBKDF2), защита комнат паролем и полноценное управление профилями сотрудников.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!User.Identity!.IsAuthenticated)
+    {
+    <div class="mt-5">
+        <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-primary btn-lg me-3">Войти в систему</a>
+        <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-outline-secondary btn-lg">Зарегистрироваться</a>
+    </div>
+    }
+    else
+    {
+    <div class="mt-5">
+        <a asp-page="/Rooms/Index" class="btn btn-success btn-lg">Перейти к комнатам чата →</a>
+    </div>
+    }
+</div>

@@ -1,0 +1,135 @@
+﻿@page
+@model ChatServer.Pages.Rooms.IndexModel
+@{
+    ViewData["Title"] = "Комнаты чата";
+    var isAdmin = User.IsInRole("Admin");
+}
+
+<h2>📁 Комнаты чата</h2>
+
+@if (isAdmin)
+{
+    <!-- 👇 Блок создания/редактирования для Админа -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        @(Model.RoomToEdit != null ? "✏️ Редактирование комнаты" : "➕ Создать новую комнату")
+    </div>
+    <div class="card-body">
+        @if (Model.RoomToEdit != null)
+            {
+                <!-- Форма редактирования -->
+        <form method="post" asp-page-handler="Edit">
+            <input type="hidden" asp-for="EditRoomId" />
+            <div class="mb-3">
+                <label class="form-label">Название комнаты</label>
+                <input type="text" asp-for="RoomName" class="form-control" required maxlength="100" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Новый пароль (оставьте пустым, чтобы не менять)</label>
+                <input type="password" asp-for="RoomPassword" class="form-control" placeholder="••••••" />
+                <div class="form-text">Если оставить пустым, старый пароль сохранится.</div>
+            </div>
+            <button type="submit" class="btn btn-success">💾 Сохранить изменения</button>
+            <a asp-page="Index" class="btn btn-secondary">❌ Отмена</a>
+        </form>
+            }
+            else
+            {
+ <!-- Форма создания -->
+        <form method="post" asp-page-handler="Create">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label">Название комнаты</label>
+                    <input type="text" asp-for="RoomName" class="form-control"  required maxlength="100" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Пароль (необязательно)</label>
+                    <input type="password" asp-for="RoomPassword" class="form-control"  />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">Создать</button>
+                </div>
+            </div>
+        </form>
+            }
+    </div>
+</div>
+}
+
+<!-- Сообщение об ошибке пароля -->
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    ⚠️ @Model.ErrorMessage
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+}
+
+@if (Model.Rooms.Any())
+{
+<div class="list-group">
+    @foreach (var room in Model.Rooms)
+{
+    <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+
+        <!-- Информация о комнате -->
+        <div class="flex-grow-1">
+            <span class="fw-bold">
+                @(room.Password != null ? "🔒 " : "🔓 ") @room.Name
+            </span>
+            <span class="badge bg-secondary rounded-pill ms-2">@room.Messages.Count сообщ.</span>
+        </div>
+
+        <!-- Действия -->
+        <div class="d-flex gap-2 align-items-center">
+
+            @if (isAdmin)
+            {
+                <!-- 👇 Кнопки для Админа: Управление + Прямой вход -->
+
+ <!-- Кнопка редактирования -->
+            <a asp-page="Index" asp-route-EditRoomId="@room.Id" class="btn btn-outline-primary btn-sm" title="Редактировать">
+                ✏️
+            </a>
+
+ <!-- Кнопка удаления -->
+            <form method="post" asp-page-handler="Delete" asp-route-roomId="@room.Id" onsubmit="return confirm('Удалить комнату «@room.Name»?');">
+                <button class="btn btn-outline-danger btn-sm" title="Удалить">🗑️</button>
+            </form>
+
+ <!-- 👇 Кнопка входа для админа (доступна всегда, без пароля) -->
+            <a asp-page="Chat" asp-route-roomId="@room.Id" class="btn btn-success btn-sm">
+                Войти 💬
+            </a>
+            }
+            else
+            {
+ <!-- 👇 Кнопки для Обычного пользователя -->
+            if (string.IsNullOrEmpty(room.Password))
+                {
+                    <!-- Открытая комната -->
+            <a asp-page="Chat" asp-route-roomId="@room.Id" class="btn btn-success btn-sm">
+                Войти 💬
+            </a>
+                }
+                else
+                {
+ <!-- Закрытая комната: Форма ввода пароля -->
+            <form method="post" asp-page-handler="Join" class="d-flex gap-1">
+                <input type="hidden" name="JoinRoomId" value="@room.Id" />
+                <input type="password" name="JoinPassword" class="form-control form-control-sm" style="width: 120px;" placeholder="Пароль" required />
+                <button type="submit" class="btn btn-primary btn-sm">Войти 🔑</button>
+            </form>
+                }
+            }
+        </div>
+    </div>
+}
+</div>
+}
+else
+{
+<div class="alert alert-info">
+    @(isAdmin ? "Пока нет комнат. Создайте первую выше! 👆" : "Пока нет доступных комнат.")
+</div>
+}

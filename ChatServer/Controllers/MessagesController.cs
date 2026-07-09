@@ -20,27 +20,25 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
-    /// Получение сообщений комнаты с пагинацией и поиском
-    /// ИСПРАВЛЕНО: разделено на два запроса для совместимости с SQLite
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetMessages(
-    [FromQuery] int roomId,
-    [FromQuery] int skip = 0,
-    [FromQuery] int take = 50,
-    [FromQuery] string? search = null)
+        [FromQuery] int roomId, 
+        [FromQuery] int skip = 0, 
+        [FromQuery] int take = 50,
+        [FromQuery] string? search = null)
     {
-        // Ограничиваем параметры
+        // РћРіСЂР°РЅРёС‡РёРІР°РµРј РїР°СЂР°РјРµС‚СЂС‹
         if (take > 100) take = 100;
         if (take < 1) take = 50;
         if (skip < 0) skip = 0;
 
-        // Базовый запрос для сообщений
+        // Р‘Р°Р·РѕРІС‹Р№ Р·Р°РїСЂРѕСЃ РґР»СЏ СЃРѕРѕР±С‰РµРЅРёР№
         var query = _context.Messages
             .Include(m => m.Sender)
             .Where(m => m.RoomId == roomId);
 
-        // Фильтр поиска
+        // Р¤РёР»СЊС‚СЂ РїРѕРёСЃРєР°
         if (!string.IsNullOrWhiteSpace(search))
         {
             var searchTerm = search.ToLower();
@@ -48,7 +46,7 @@ public class MessagesController : ControllerBase
                                      (m.FileName != null && m.FileName.ToLower().Contains(searchTerm)));
         }
 
-        // ШАГ 1: Получаем сообщения с пагинацией (без реакций)
+        // РЁРђР“ 1: РџРѕР»СѓС‡Р°РµРј СЃРѕРѕР±С‰РµРЅРёСЏ СЃ РїР°РіРёРЅР°С†РёРµР№ (Р±РµР· СЂРµР°РєС†РёР№)
         var messages = await query
             .OrderByDescending(m => m.Timestamp)
             .Skip(skip)
@@ -73,10 +71,10 @@ public class MessagesController : ControllerBase
             })
             .ToListAsync();
 
-        // ШАГ 2: Получаем ID сообщений для загрузки реакций
+        // РЁРђР“ 2: РџРѕР»СѓС‡Р°РµРј ID СЃРѕРѕР±С‰РµРЅРёР№ РґР»СЏ Р·Р°РіСЂСѓР·РєРё СЂРµР°РєС†РёР№
         var messageIds = messages.Select(m => m.Id).ToList();
 
-        // ШАГ 3: Получаем все реакции для этих сообщений отдельным запросом
+        // РЁРђР“ 3: РџРѕР»СѓС‡Р°РµРј РІСЃРµ СЂРµР°РєС†РёРё РґР»СЏ СЌС‚РёС… СЃРѕРѕР±С‰РµРЅРёР№ РѕС‚РґРµР»СЊРЅС‹Рј Р·Р°РїСЂРѕСЃРѕРј
         var allReactions = await _context.MessageReactions
             .Include(r => r.User)
             .Where(r => messageIds.Contains(r.MessageId))
@@ -88,8 +86,7 @@ public class MessagesController : ControllerBase
             })
             .ToListAsync();
 
-        // ШАГ 4: Группируем реакции в памяти (не в SQL!)
-        // ИСПРАВЛЕНО: используем List<dynamic> вместо List<object> для совместимости типов
+        // РЁРђР“ 4: Р“СЂСѓРїРїРёСЂСѓРµРј СЂРµР°РєС†РёРё РІ РїР°РјСЏС‚Рё (РЅРµ РІ SQL!)
         var reactionsByMessage = allReactions
             .GroupBy(r => new { r.MessageId, r.Emoji })
             .Select(g => new
@@ -105,14 +102,13 @@ public class MessagesController : ControllerBase
                 g => g.Select(r => (dynamic)new { r.Emoji, r.Count, r.Users }).ToList()
             );
 
-        // ШАГ 5: Проверяем, есть ли ещё сообщения
+        // РЁРђР“ 5: РџСЂРѕРІРµСЂСЏРµРј, РµСЃС‚СЊ Р»Рё РµС‰С‘ СЃРѕРѕР±С‰РµРЅРёСЏ
         var hasMore = await query
             .OrderByDescending(m => m.Timestamp)
             .Skip(skip + take)
             .AnyAsync();
 
-        // ШАГ 6: Собираем финальный результат
-        // ИСПРАВЛЕНО: используем List<dynamic> для совместимости типов
+        // РЁРђР“ 6: РЎРѕР±РёСЂР°РµРј С„РёРЅР°Р»СЊРЅС‹Р№ СЂРµР·СѓР»СЊС‚Р°С‚
         var result = messages.Select(m => new
         {
             m.Id,
@@ -129,8 +125,8 @@ public class MessagesController : ControllerBase
             m.IsEdited,
             m.IsDeleted,
             m.Status,
-            Reactions = reactionsByMessage.ContainsKey(m.Id)
-                ? reactionsByMessage[m.Id]
+            Reactions = reactionsByMessage.ContainsKey(m.Id) 
+                ? reactionsByMessage[m.Id] 
                 : new List<dynamic>()
         });
 

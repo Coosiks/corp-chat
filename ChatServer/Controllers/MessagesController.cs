@@ -20,30 +20,34 @@ public class MessagesController : ControllerBase
     }
 
     /// <summary>
+    /// Получение сообщений комнаты с пагинацией и поиском.
+    /// Запрос разделён на несколько этапов для совместимости с SQLite 
+    /// (избегает операции SQL APPLY, которая не поддерживается).
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetMessages(
-        [FromQuery] int roomId, 
-        [FromQuery] int skip = 0, 
+        [FromQuery] int roomId,
+        [FromQuery] int skip = 0,
         [FromQuery] int take = 50,
         [FromQuery] string? search = null)
     {
-        // Ограничиваем параметры
+        // Ограничиваем параметры пагинации
         if (take > 100) take = 100;
         if (take < 1) take = 50;
         if (skip < 0) skip = 0;
 
-        // Базовый запрос для сообщений
+        // Базовый запрос: сообщения указанной комнаты с данными отправителя
         var query = _context.Messages
             .Include(m => m.Sender)
             .Where(m => m.RoomId == roomId);
 
-        // Фильтр поиска
+        // Применяем фильтр поиска, если он задан
         if (!string.IsNullOrWhiteSpace(search))
         {
             var searchTerm = search.ToLower();
-            query = query.Where(m => m.Text.ToLower().Contains(searchTerm) ||
-                                     (m.FileName != null && m.FileName.ToLower().Contains(searchTerm)));
+            query = query.Where(m =>
+                m.Text.ToLower().Contains(searchTerm) ||
+                (m.FileName != null && m.FileName.ToLower().Contains(searchTerm)));
         }
 
         // ШАГ 1: Получаем сообщения с пагинацией (без реакций)
@@ -58,7 +62,9 @@ public class MessagesController : ControllerBase
                 m.Text,
                 m.Timestamp,
                 m.SenderId,
-                SenderName = m.Sender != null ? (m.Sender.FullName ?? m.Sender.UserName ?? "Unknown") : "Unknown",
+                SenderName = m.Sender != null
+                    ? (m.Sender.FullName ?? m.Sender.UserName ?? "Unknown")
+                    : "Unknown",
                 m.RoomId,
                 m.FileName,
                 m.FileUrl,
@@ -71,10 +77,21 @@ public class MessagesController : ControllerBase
             })
             .ToListAsync();
 
-        // ШАГ 2: Получаем ID сообщений для загрузки реакций
+        // ШАГ 2: Собираем ID полученных сообщений для загрузки реакций
         var messageIds = messages.Select(m => m.Id).ToList();
 
-        // ШАГ 3: Получаем все реакции для этих сообщений отдельным запросом
+        // ШАГ 3: Если сообщений нет — сразу возвращаем пустой результат
+        if (messageIds.Count == 0)
+        {
+            var hasMoreEmpty = await query
+                .OrderByDescending(m => m.Timestamp)
+                .Skip(skip + take)
+                .AnyAsync();
+
+            return Ok(new { messages = new List<object>(), hasMore = hasMoreEmpty });
+        }
+
+        // ШАГ 4: Получаем все реакции для этих сообщений отдельным запросом
         var allReactions = await _context.MessageReactions
             .Include(r => r.User)
             .Where(r => messageIds.Contains(r.MessageId))
@@ -82,11 +99,14 @@ public class MessagesController : ControllerBase
             {
                 r.MessageId,
                 r.Emoji,
-                UserName = r.User != null ? (r.User.FullName ?? r.User.UserName ?? "Unknown") : "Unknown"
+                UserName = r.User != null
+                    ? (r.User.FullName ?? r.User.UserName ?? "Unknown")
+                    : "Unknown"
             })
             .ToListAsync();
 
-        // ШАГ 4: Группируем реакции в памяти (не в SQL!)
+        // ШАГ 5: Группируем реакции в памяти (не в SQL!)
+        // Это обходит ограничение SQLite с операцией APPLY
         var reactionsByMessage = allReactions
             .GroupBy(r => new { r.MessageId, r.Emoji })
             .Select(g => new
@@ -102,13 +122,13 @@ public class MessagesController : ControllerBase
                 g => g.Select(r => (dynamic)new { r.Emoji, r.Count, r.Users }).ToList()
             );
 
-        // ШАГ 5: Проверяем, есть ли ещё сообщения
+        // ШАГ 6: Проверяем, есть ли ещё сообщения для бесконечной прокрутки
         var hasMore = await query
             .OrderByDescending(m => m.Timestamp)
             .Skip(skip + take)
             .AnyAsync();
 
-        // ШАГ 6: Собираем финальный результат
+        // ШАГ 7: Собираем финальный результат, добавляя реакции к каждому сообщению
         var result = messages.Select(m => new
         {
             m.Id,
@@ -125,8 +145,8 @@ public class MessagesController : ControllerBase
             m.IsEdited,
             m.IsDeleted,
             m.Status,
-            Reactions = reactionsByMessage.ContainsKey(m.Id) 
-                ? reactionsByMessage[m.Id] 
+            Reactions = reactionsByMessage.ContainsKey(m.Id)
+                ? reactionsByMessage[m.Id]
                 : new List<dynamic>()
         });
 

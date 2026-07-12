@@ -1,7 +1,11 @@
 // Controllers/FilesController.cs
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using ChatServer.Services;
+using ChatServer.Hubs;
+using ChatServer.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace ChatServer.Controllers;
 
@@ -12,18 +16,26 @@ public class FilesController : ControllerBase
 {
     private readonly IFileService _fileService;
     private readonly ILogger<FilesController> _logger;
+    private readonly IHubContext<ChatHub> _hubContext;
+    private readonly ApplicationDbContext _context;
 
-    public FilesController(IFileService fileService, ILogger<FilesController> logger)
+    public FilesController(
+        IFileService fileService, 
+        ILogger<FilesController> logger,
+        IHubContext<ChatHub> hubContext,
+        ApplicationDbContext context)
     {
         _fileService = fileService;
         _logger = logger;
+        _hubContext = hubContext;
+        _context = context;
     }
 
     /// <summary>
     /// Загрузка файла или голосового сообщения в чат
     /// </summary>
     [HttpPost("upload")]
-    [RequestSizeLimit(15 * 1024 * 1024)] // 15 МБ максимум (с запасом для проверки 10 МБ в сервисе)
+    [RequestSizeLimit(15 * 1024 * 1024)] // 15 МБ максимум
     public async Task<IActionResult> UploadFile(
         IFormFile file,
         [FromForm] int roomId,
@@ -52,7 +64,26 @@ public class FilesController : ControllerBase
                 return BadRequest(error ?? "Неизвестная ошибка при загрузке файла");
             }
 
-            _logger.LogInformation("Файл {FileName} успешно загружен в комнату {RoomId}",
+            // Получаем имя отправителя
+            var sender = await _context.Users.FindAsync(userId);
+            var senderName = sender?.FullName ?? sender?.UserName ?? "Unknown";
+
+            // ОТПРАВЛЯЕМ УВЕДОМЛЕНИЕ ЧЕРЕЗ SIGNALR ВСЕМ КЛИЕНТАМ В КОМНАТЕ
+            await _hubContext.Clients.Group(roomId.ToString()).SendAsync(
+                "ReceiveMessage",
+                senderName,
+                fileMessage.Text,
+                fileMessage.Timestamp,
+                fileMessage.FileUrl,
+                fileMessage.FileName,
+                fileMessage.IsFile,
+                fileMessage.IsVoice,
+                fileMessage.Id,
+                fileMessage.SenderId,
+                (int)fileMessage.Status
+            );
+
+            _logger.LogInformation("Файл {FileName} успешно загружен в комнату {RoomId} и отправлен клиентам",
                 fileMessage.FileName, roomId);
 
             return Ok(new

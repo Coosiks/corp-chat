@@ -188,6 +188,6 @@ CorpChat/
 
 ## Автор
  
-- GitHub: [@Coociks](https://github.com/Coociks)
+- GitHub: [@Coosiks](https://github.com/Coosiks)
 
 ---

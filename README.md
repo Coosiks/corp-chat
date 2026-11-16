@@ -1,18 +1,18 @@
 # CorpChat — Корпоративный мессенджер
 
+[![CI](https://github.com/Coosiks/corp-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/Coosiks/corp-chat/actions/workflows/ci.yml)
 [![.NET](https://img.shields.io/badge/.NET-10.0-blue?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Tests](https://img.shields.io/badge/tests-81%20passing-green?logo=xunit)]()
 [![Docker](https://img.shields.io/badge/docker-ready-blue?logo=docker)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Современный корпоративный мессенджер для безопасной коммуникации в реальном времени. Разработан на платформе ASP.NET Core 10.0 с использованием SignalR для мгновенной доставки сообщений.
-
+Современный корпоративный мессенджер для безопасной коммуникации в реальном времени. Разработан на платформе ASP.NET Core 10.0 с использованием SignalR для мгновенной доставки сообщений и PostgreSQL в качестве основной базы данных.
 
 ## Возможности
 
 ### Обмен сообщениями
 - **Real-time чат** — мгновенная доставка сообщений через SignalR (WebSocket)
-- **Статусы сообщений** — отправлено ✓ / доставлено ✓✓ / прочитано ✓✓ (синие)
+- **Статусы сообщений** — отправлено ✓ / доставлено ✓✓ / прочитано ✓✓
 - **Редактирование и удаление** — управление своими сообщениями
 - **Infinite scroll** — автоматическая подгрузка истории при прокрутке вверх
 - **Поиск по сообщениям** — с подсветкой найденного текста
@@ -23,22 +23,22 @@
 - **Валидация** — проверка размера и белого списка расширений
 
 ### Интерактивность
-- **160+ эмодзи** — большая панель стикеров
-- **Реакции на сообщения** — 15 быстрых реакций с tooltip (кто поставил)
-- **Индикатор "печатает..."** — показывает, кто набирает сообщение
+- **160+ эмодзи** — панель стикеров
+- **Реакции на сообщения** — быстрые реакции с tooltip (кто поставил)
+- **Индикатор "печатает..."** — отображение статуса набора сообщения
 
 ### Видеоконференции
 - **Интеграция с Jitsi Meet** — групповые видеозвонки прямо в чате
 
 ### Интерфейс
 - **Тёмная и светлая темы** — переключение с сохранением в localStorage
-- **Адаптивная вёрстка** — Bootstrap 5, работает на мобильных устройствах
-- **Удобные фильтры** — все / файлы / голосовые
+- **Адаптивная вёрстка** — Bootstrap 5, поддержка мобильных устройств
+- **Фильтры** — все / файлы / голосовые
 
 ### Безопасность и администрирование
 - **Аутентификация** — ASP.NET Core Identity с хешированием PBKDF2
 - **Роли** — Admin и User с разграничением прав
-- **Журнал аудита** — логирование всех действий администраторов
+- **Журнал аудита** — логирование действий администраторов
 - **Rate Limiting** — защита от спама и DoS-атак
 - **XSS-защита** — автоматическое экранирование HTML
 
@@ -48,61 +48,58 @@
 |-----------|-----------|
 | **Backend** | ASP.NET Core 10.0, C# |
 | **Real-time** | SignalR (WebSocket) |
-| **Database** | SQLite + Entity Framework Core |
+| **Database** | PostgreSQL 16 + Entity Framework Core (Npgsql); SQLite доступен как опция для автономного локального запуска |
 | **Frontend** | Razor Pages, Bootstrap 5, JavaScript |
 | **Authentication** | ASP.NET Core Identity |
 | **Testing** | xUnit, Moq (81 тест) |
-| **DevOps** | Docker, Docker Compose |
+| **DevOps & CI/CD** | Docker, Docker Compose, GitHub Actions |
 | **Logging** | Serilog (структурные логи) |
-| **IDE** | Visual Studio Code |
 
 ## Установка и запуск
 
-### Вариант 1: Локальный запуск (требуется .NET 10.0 SDK)
+### Вариант 1: Docker (рекомендуется)
+
+Приложение и PostgreSQL 16 запускаются в связке через Docker Compose:
 
 ```bash
 # Клонируйте репозиторий
-git clone https://github.com/Coociks/corp-chat.git
+git clone https://github.com/Coosiks/corp-chat.git
 cd corp-chat
 
-# Восстановите зависимости
-cd ChatServer
-dotnet restore
-
-# Запустите приложение
-dotnet run
-```
-
-Откройте браузер: `http://localhost:5022`
-
-### Вариант 2: Docker (рекомендуется)
-
-```bash
-# Клонируйте репозиторий
-git clone https://github.com/Coociks/corp-chat.git
-cd corp-chat
-
-# Запустите контейнеры
-docker compose up -d
+# Запустите сервисы (PostgreSQL + ChatServer)
+docker compose up -d --build
 ```
 
 Откройте браузер: `http://localhost:8080`
 
-**Данные для первого входа:**
-- Email: `admin@corpchat.local`
-- Пароль: `Admin123!`
+**Данные по умолчанию:**
+- Администратор создаётся автоматически при первом старте.
 
 ### Остановка Docker
 ```bash
 docker compose down
 ```
 
+### Вариант 2: Локальный запуск (требуется .NET 10.0 SDK)
+
+Для быстрого локального запуска без Docker можно использовать SQLite:
+
+```bash
+# Клонируйте репозиторий
+git clone https://github.com/Coosiks/corp-chat.git
+cd corp-chat/ChatServer
+
+# Запуск с SQLite (без необходимости поднимать PostgreSQL)
+dotnet run --Database:Provider=sqlite
+```
+
+Откройте браузер: `http://localhost:5022` (или URL, выведенный в консоли).
+
 ## Тестирование
 
 Проект покрыт **81 юнит-тестом** с использованием xUnit и Moq.
 
 ```bash
-cd ChatServer.Tests
 dotnet test
 ```
 
@@ -117,77 +114,33 @@ dotnet test
 | Модели данных | 16 тестов |
 | **Итого** | **81 тест** |
 
-## Структура проекта
-
-```
-CorpChat/
-├── ChatServer/                    # Основное приложение
-│   ├── Controllers/               # API контроллеры
-│   │   ├── FilesController.cs     # Загрузка файлов
-│   │   └── MessagesController.cs  # Пагинация и поиск
-│   ├── Hubs/
-│   │   └── ChatHub.cs             # SignalR хаб
-│   ├── Models/                    # Модели данных
-│   │   ├── ApplicationUser.cs
-│   │   ├── Message.cs
-│   │   ├── MessageReaction.cs
-│   │   ├── Room.cs
-│   │   └── AuditLog.cs
-│   ├── Services/                  # Бизнес-логика
-│   │   ├── FileService.cs
-│   │   └── AuditService.cs
-│   ├── Pages/                     # Razor Pages
-│   │   ├── Rooms/Chat.cshtml      # Интерфейс чата
-│   │   └── Admin/                 # Админ-панель
-│   ├── Data/
-│   │   └── ApplicationDbContext.cs
-│   ├── Migrations/                # EF Core миграции
-│   ├── wwwroot/                   # Статические файлы
-│   ├── Dockerfile                 # Docker образ
-│   └── Program.cs                 # Точка входа
-├── ChatServer.Tests/              # Юнит-тесты
-│   ├── ChatHubTests.cs
-│   ├── MessagesControllerTests.cs
-│   ├── AuditServiceTests.cs
-│   └── MessageModelTests.cs
-├── docker-compose.yml             # Оркестрация контейнеров
-└── README.md
-```
-
 ## Конфигурация
 
-### Переменные окружения (Docker)
+### Выбор провайдера базы данных
 
-| Переменная | Описание | По умолчанию |
-|-----------|----------|--------------|
-| `ASPNETCORE_ENVIRONMENT` | Среда выполнения | `Production` |
-| `ConnectionStrings__DefaultConnection` | Строка подключения к БД | `Data Source=/app/data/chatapp.db` |
-
-### Настройки приложения (`appsettings.json`)
+В `appsettings.json` или через переменные окружения:
 
 ```json
 {
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
+  "Database": {
+    "Provider": "postgres" // или "sqlite" для локального запуска
   },
-  "AllowedHosts": "*"
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=corpchat;Username=corpchat;Password=corpchat_secret",
+    "SqliteConnection": "Data Source=data/chatapp.db"
+  }
 }
 ```
 
-## Roadmap
+### Переменные окружения (Docker)
 
-- [ ] WebRTC видеозвонки без внешних сервисов
-- [ ] Push-уведомления (Web Push API)
-- [ ] Двухфакторная аутентификация (2FA)
-- [ ] Шифрование сообщений end-to-end
-- [ ] Мобильное приложение (MAUI)
-- [ ] Интеграция с LDAP/AD
+| Переменная | Описание | По умолчанию в compose |
+|-----------|----------|------------------------|
+| `Database__Provider` | Провайдер БД (`postgres` / `sqlite`) | `postgres` |
+| `ConnectionStrings__DefaultConnection` | Строка подключения к PostgreSQL | `Host=postgres;Port=5432;Database=corpchat;Username=corpchat;Password=corpchat_secret` |
+| `ASPNETCORE_ENVIRONMENT` | Среда выполнения | `Production` |
+| `ASPNETCORE_URLS` | Привязка портов Kestrel | `http://+:80` |
 
 ## Автор
- 
-- GitHub: [@Coociks](https://github.com/Coociks)
 
----
+- GitHub: [@Coosiks](https://github.com/Coosiks)

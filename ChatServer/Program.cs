@@ -22,11 +22,35 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog();
 
-var dbPath = Path.Combine(AppContext.BaseDirectory, "data", "chatapp.db");
-Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+var dbProvider = builder.Configuration.GetValue<string>("Database:Provider") ?? "postgres";
+var defaultConnection = builder.Configuration.GetConnectionString("DefaultConnection");
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite($"Data Source={dbPath}"));
+if (dbProvider.Equals("sqlite", StringComparison.OrdinalIgnoreCase))
+{
+    var sqliteConnection = builder.Configuration.GetConnectionString("SqliteConnection") ?? defaultConnection;
+    if (string.IsNullOrWhiteSpace(sqliteConnection) || !sqliteConnection.Contains("Data Source=", StringComparison.OrdinalIgnoreCase))
+    {
+        var dbPath = string.IsNullOrWhiteSpace(sqliteConnection)
+            ? Path.Combine(AppContext.BaseDirectory, "data", "chatapp.db")
+            : sqliteConnection;
+        var dir = Path.GetDirectoryName(dbPath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+        sqliteConnection = $"Data Source={dbPath}";
+    }
+
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseSqlite(sqliteConnection));
+}
+else
+{
+    var pgConnection = defaultConnection ?? "Host=localhost;Port=5432;Database=corpchat;Username=corpchat;Password=corpchat_secret";
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseNpgsql(pgConnection, npgsqlOptions =>
+            npgsqlOptions.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null)));
+}
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -92,7 +116,14 @@ app.MapHub<ChatHub>("/chatHub");
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    dbContext.Database.Migrate();
+    if (dbContext.Database.IsSqlite())
+    {
+        dbContext.Database.EnsureCreated();
+    }
+    else
+    {
+        dbContext.Database.Migrate();
+    }
     await SeedData.Initialize(scope.ServiceProvider);
 }
 

@@ -7,7 +7,6 @@ x64/
 x86/
 build/
 bld/
-wwwroot/lib/
 
 # Результаты сборки
 *.exe
@@ -53,8 +52,9 @@ artifacts/
 *.db
 *.db-shm
 *.db-wal
-data/
-ChatServer/data/
+ChatServer/bin/**/data/
+ChatServer/Data/*.db*
+!ChatServer/Data/**/*.cs
 
 # Загруженные пользователями файлы
 wwwroot/uploads/

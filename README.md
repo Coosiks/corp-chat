@@ -1,4 +1,4 @@
-# CorpChat — Корпоративный мессенджер
+# CorpChat (CodeChat) — Корпоративный мессенджер
 
 [![CI](https://github.com/Coosiks/corp-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/Coosiks/corp-chat/actions/workflows/ci.yml)
 [![.NET](https://img.shields.io/badge/.NET-10.0-blue?logo=dotnet)](https://dotnet.microsoft.com/)
@@ -90,6 +90,7 @@ docker compose up -d --build
 
 **Данные по умолчанию:**
 - Администратор создаётся автоматически при первом старте: `admin@company.local` / `Admin123!` (можно переопределить через `Seed__AdminEmail` и `Seed__AdminPassword`).
+- ⚠️ **Для production-деплоя** обязательно задайте надёжный пароль через переменные окружения `Seed__AdminEmail` и `Seed__AdminPassword` и смените дефолтный пароль БД в `ConnectionStrings__DefaultConnection`.
 
 ### Остановка Docker
 ```bash

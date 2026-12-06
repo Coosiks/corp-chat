@@ -38,6 +38,11 @@ public class IndexModel : PageModel
 
     public async Task OnGetAsync()
     {
+        if (TempData["Error"] is string tempError && !string.IsNullOrWhiteSpace(tempError))
+        {
+            ErrorMessage = tempError;
+        }
+
         Rooms = await _context.Rooms.Include(r => r.Messages).ToListAsync();
 
         // Если открыли страницу с параметром EditRoomId в URL
@@ -113,6 +118,11 @@ public class IndexModel : PageModel
             ErrorMessage = "Неверный пароль для этой комнаты.";
             Rooms = await _context.Rooms.Include(r => r.Messages).ToListAsync();
             return Page();
+        }
+
+        if (!string.IsNullOrEmpty(room.Password))
+        {
+            HttpContext.Session.SetString($"RoomUnlocked_{room.Id}", "true");
         }
 
         return RedirectToPage("Chat", new { roomId = room.Id });

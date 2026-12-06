@@ -127,8 +127,8 @@ dotnet test
 | FileService | 20 тестов |
 | ChatHub | 15 тестов |
 | MessagesController | 16 тестов |
-| AuditService | 14 тестов |
-| Модели данных | 16 тестов |
+| AuditService | 15 тестов |
+| Модели данных | 15 тестов |
 | **Итого** | **81 тест** |
 
 ## Конфигурация

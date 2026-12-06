@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ChatServer.Data;
 using ChatServer.Models;
@@ -6,6 +7,7 @@ using System.Security.Claims;
 
 namespace ChatServer.Hubs;
 
+[Authorize]
 public class ChatHub : Hub
 {
     private readonly ApplicationDbContext _context;
@@ -83,7 +85,7 @@ public class ChatHub : Hub
             _context.MessageReactions.Add(new MessageReaction
             {
                 MessageId = messageId,
-                UserId = userId,
+                UserId = userId ?? string.Empty,
                 Emoji = emoji
             });
             _logger.LogInformation("Реакция {Emoji} добавлена к сообщению {MessageId}", emoji, messageId);

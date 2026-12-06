@@ -68,6 +68,12 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
 builder.Services.AddRazorPages();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromHours(8);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddControllers();
@@ -106,6 +112,7 @@ else
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseStaticFiles();
+app.UseSession();
 app.UseAuthorization();
 
 app.MapStaticAssets();

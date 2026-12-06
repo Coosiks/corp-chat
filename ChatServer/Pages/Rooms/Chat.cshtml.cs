@@ -32,6 +32,14 @@ public class ChatModel : PageModel
         if (Room == null)
             return RedirectToPage("Index");
 
+        if (!string.IsNullOrEmpty(Room.Password) &&
+            !User.IsInRole("Admin") &&
+            HttpContext.Session.GetString($"RoomUnlocked_{Room.Id}") != "true")
+        {
+            TempData["Error"] = "Для входа в закрытую комнату введите пароль.";
+            return RedirectToPage("Index");
+        }
+
 
         Messages = await _context.Messages
             .Include(m => m.Sender)
